@@ -14,6 +14,16 @@ If the system DNS resolver cannot resolve Atlas SRV records, MONGODB_DNS_SERVERS
 
 Only when MONGODB_URI is absent do development and preview start local MongoDB under .data and .data/demo respectively. First use may download a MongoDB binary. Switching to Atlas leaves existing local records in place.
 
+## Store admin
+
+Open `/admin/` on the running store. Sign in with the value of `ADMIN_PASSWORD` in the server environment. Use a unique random password of at least 16 characters. The admin API stays disabled without it. Keep it out of Git and client code. Changing the password requires a restart. A session lasts up to eight hours or until logout or server restart. Production needs HTTPS for the session cookie.
+
+- **Products** supports search, availability filters, creation, editing and confirmed deletion. Upload one JPEG, PNG or WebP per product, up to 8 MB and 50 megapixels. The server saves two optimized WebP sizes in MongoDB. No rebuild is needed. The homepage hero and collection illustrations remain separate assets.
+- Unavailable products remain visible and cannot start checkout. Deleted starter products leave a marker so they stay deleted after restart. Completed orders keep the purchased items and prices. Live payment windows retain their original prices in `payment_checkouts` for 48 hours.
+- **Orders** shows the delivery address, phone, item quantities, payment reference, amounts paid and due. Filter by live or demo and search by order ID, customer name, phone or payment ID. The order view is read-only.
+
+Both panels use the same catalog when they share a database. Admin changes in the demo affect the live catalog in this configuration. Use a separate database to practice editing.
+
 ## Storefront
 
 - The HTML sections and dialog layouts are in client/index.html. React renders products, bag items and order lookup in client/src/main.jsx. Checkout is in client/src/checkout.js.
@@ -28,4 +38,4 @@ Set MONGODB_URI, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and DEMO_CHECKOUT=false. R
 
 ## Tests
 
-Run `npm test` with Google Chrome or set BROWSER_CHANNEL=msedge. Tests build the client and use temporary MongoDB. The reference HTML is a layout fixture. Comparisons use the API prices. Browser tests exercise search, wishlist, local images, collection filtering, bag, full and advance demo checkout, and lookup.
+Run `npm test` with Google Chrome or set BROWSER_CHANNEL=msedge. Tests build the client and use temporary MongoDB. The reference HTML is a layout fixture. Comparisons use the API prices. Browser tests exercise search, wishlist, local images, collection filtering, bag, full and advance demo checkout, lookup, admin login, product and photo changes, availability, deletion and order history.

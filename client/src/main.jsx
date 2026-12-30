@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
 import { api, el, set, click, open, close, money, toast } from "./ui";
+import { image } from "./product-image";
 import { checkout } from "./checkout";
 
 const catalog = createRoot(el("catalog")),
@@ -9,15 +10,6 @@ const search = el("store-search-input"),
   panel = el("search-bar-panel"),
   menu = el("mobile-menu-panel");
 const all = (s) => [...document.querySelectorAll(s)];
-const photos = import.meta.glob("./images/DSC*.webp", {
-  eager: true,
-  query: "?url",
-  import: "default",
-});
-function image(p, large = false) {
-  const file = p.img.replace(/\.jpg$/i, large ? "-large.webp" : ".webp");
-  return photos["./images/" + file] ?? "/images/" + encodeURIComponent(p.img);
-}
 function read(key) {
   try {
     const list = JSON.parse(localStorage.getItem(key));
@@ -48,6 +40,7 @@ function change(p, qty) {
   renderBag();
 }
 function add(p) {
+  if (!p || p.available === false) return toast("This product is unavailable.");
   change(p, (cart.find((i) => i.id === p.id)?.qty || 0) + 1);
   set("added-title", p.title);
   open("cart-choice");
@@ -115,6 +108,8 @@ function view(p) {
   set("qv-title", p.title);
   set("qv-price", money(p.price));
   set("qv-desc", p.description);
+  el("qv-add-cart").disabled = p.available === false;
+  set("qv-add-cart", p.available === false ? "Unavailable" : "Add to Cart");
   open("quick-view-modal");
 }
 function like(p) {
@@ -174,10 +169,11 @@ function Product({ p, liked }) {
             Quick View
           </button>
           <button
+            disabled={p.available === false}
             onClick={() => add(p)}
             className="add-to-cart-btn flex-1 py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors"
           >
-            Add to Cart
+            {p.available === false ? "Unavailable" : "Add to Cart"}
           </button>
         </div>
       </div>
@@ -198,7 +194,7 @@ function renderProducts() {
       p.summary,
       p.description,
       p.alt,
-      p.img === "DSC08624.JPG" ? "Japanese Katana" : "",
+      p.id === "DSC08624" ? "Japanese Katana" : "",
     ]
       .join(" ")
       .toLowerCase();
@@ -208,7 +204,7 @@ function renderProducts() {
         (filter === "Wishlist"
           ? saved.has(p.id)
           : filter === "Japanese Katana"
-            ? p.img === "DSC08624.JPG"
+            ? p.id === "DSC08624" || p.category === filter
             : filter.startsWith(p.category) || p.title.includes(filter)))
     );
   });
@@ -378,21 +374,38 @@ function Lookup() {
   );
 }
 createRoot(el("lookup")).render(<Lookup />);
-async function load() {
+async function load(background = false) {
   el("catalog").setAttribute("aria-busy", "true");
   try {
-    products = await api("products");
-    cart = read("rtth-cart").flatMap((i) => {
-      const p = products.find((p) => p.id === i?.id);
+    const latest = await api("products");
+    if (background && JSON.stringify(latest) === JSON.stringify(products))
+      return;
+    products = latest;
+    const stored = read("rtth-cart");
+    cart = stored.flatMap((i) => {
+      const p = products.find((p) => p.id === i?.id && p.available !== false);
       return p && Number.isInteger(i.qty) && i.qty > 0
         ? [{ ...p, qty: i.qty }]
         : [];
     });
+    if (cart.length !== stored.length) {
+      save(
+        "rtth-cart",
+        cart.map(({ id, qty }) => ({ id, qty })),
+      );
+      toast("Unavailable products removed from your bag.");
+    }
+    if (preview && !el("quick-view-modal").hidden) {
+      const updated = products.find((p) => p.id === preview.id);
+      if (updated) view(updated);
+      else close();
+    }
     renderBag();
     renderProducts();
   } catch {
+    if (background) return;
     catalog.render(
-      <button className="primary" onClick={load}>
+      <button className="primary" onClick={() => load()}>
         Couldn’t load products. Retry
       </button>,
     );
@@ -401,6 +414,15 @@ async function load() {
   }
 }
 load();
+if ("BroadcastChannel" in window) {
+  const channel = new BroadcastChannel("rtth-catalog");
+  channel.onmessage = () => {
+    if (el("checkout-modal").hidden) load(true);
+  };
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && el("checkout-modal").hidden) load(true);
+});
 import store from "./store.json";
 const contact = el("contact").parentElement.querySelectorAll("p");
 for (const [i, key] of ["phone", "email", "address"].entries()) {

@@ -40,6 +40,7 @@ if (!dev && (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET))
 const app = await createApp(client.db(), {
   demo,
   dev,
+  adminPassword: process.env.ADMIN_PASSWORD,
   payment: {
     keyId: process.env.RAZORPAY_KEY_ID,
     keySecret: process.env.RAZORPAY_KEY_SECRET,
@@ -55,12 +56,7 @@ const port = Number(
   preview ? process.env.DEMO_PORT || 3010 : process.env.PORT || 3000,
 );
 const server = app.listen(port, dev ? "127.0.0.1" : "0.0.0.0", () =>
-  console.log(
-    "http://127.0.0.1:" + port,
-    "MongoDB database",
-    client.db().databaseName,
-    demo ? "Demo checkout only" : "Razorpay checkout",
-  ),
+  console.log("Open in browser: http://127.0.0.1:" + port),
 );
 async function stop() {
   server.close();

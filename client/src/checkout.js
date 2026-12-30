@@ -129,7 +129,8 @@ export async function checkout(cart, clear) {
         .forEach((n) => (n.value = ""));
       step("success");
     } catch (e) {
-      if (demo && e.message.includes("Prices changed")) pending = null;
+      if (demo && /Prices changed|no longer available/.test(e.message))
+        pending = null;
       fail(
         pending?.razorpayPaymentId
           ? "Payment reference " +

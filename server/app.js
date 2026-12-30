@@ -4,16 +4,35 @@ import { createHmac, randomUUID } from "node:crypto";
 import helmet from "helmet";
 import Razorpay from "razorpay";
 import catalog from "./catalog.json" with { type: "json" };
+import {
+  activeProduct,
+  productFields,
+  adminRouter,
+  productPhoto,
+} from "./admin.js";
 
 const clean = (v) => (typeof v === "string" ? v.trim() : "");
 const validPhone = (v) => /^\d{10}$/.test(v);
 
 export async function createApp(
   db,
-  { demo = false, dev = false, payment = {} } = {},
+  { demo = false, dev = false, payment = {}, adminPassword } = {},
 ) {
   const products = db.collection("products"),
     orders = db.collection("orders");
+  const checkouts = db.collection("payment_checkouts");
+  if (!demo) {
+    await checkouts.createIndex(
+      { createdAt: 1 },
+      { expireAfterSeconds: 48 * 60 * 60 },
+    );
+  }
+  const gateway = () =>
+    payment.provider ??
+    new Razorpay({
+      key_id: payment.keyId,
+      key_secret: payment.keySecret,
+    });
   await products.bulkWrite(
     catalog.map((product, position) => ({
       updateOne: {
@@ -32,6 +51,27 @@ export async function createApp(
     },
   );
   const app = express();
+  const purchasable = async (items) => {
+    const rows = await products
+      .find(
+        {
+          _id: { $in: items.map((i) => i.id) },
+          ...activeProduct,
+          available: { $ne: false },
+        },
+        { projection: { title: 1, price: 1 } },
+      )
+      .toArray();
+    if (rows.length !== items.length) return null;
+    return items.map(({ id, qty }) => {
+      const { title, price } = rows.find((p) => p._id === id);
+      return { id, qty, title, price };
+    });
+  };
+  const unavailable = (res) =>
+    res.status(409).json({
+      error: "A product is no longer available. Refresh your shopping bag.",
+    });
   app.disable("x-powered-by");
   app.use(
     helmet({
@@ -56,19 +96,29 @@ export async function createApp(
     }),
   );
   app.set("trust proxy", 1);
+  app.get(/^\/admin$/, (req, res) => res.redirect("/admin/"));
   app.get("/api/health", (req, res) =>
     res.json({ status: "ok", demo, checkout: demo ? "demo" : "live" }),
   );
   const api = express.Router();
   app.use("/api", api);
+  api.use(
+    "/admin",
+    adminRouter({ products, orders, dev, demo, password: adminPassword }),
+  );
   api.use(express.json({ limit: "16kb" }));
+  api.get("/products/:id/photos/:photoId/:size", (req, res) =>
+    productPhoto(products, req, res),
+  );
   api.get("/products", async (req, res) =>
-    res.json(
-      await products
-        .find({}, { projection: { _id: 0, position: 0 } })
-        .sort({ position: 1 })
-        .toArray(),
-    ),
+    res
+      .set("Cache-Control", "no-cache")
+      .json(
+        await products
+          .find(activeProduct, { projection: productFields })
+          .sort({ position: 1 })
+          .toArray(),
+      ),
   );
   api.use(
     "/orders",
@@ -117,15 +167,9 @@ export async function createApp(
       )
     )
       return res.status(400).json({ error: "Please check your shopping bag." });
-    const rows = await products
-      .find({ _id: { $in: items.map((i) => i.id) } })
-      .toArray();
-    if (rows.length !== items.length)
-      return res.status(400).json({ error: "Please check your shopping bag." });
-    const calculatedTotal = items.reduce((sum, item) => {
-      const product = rows.find((row) => row._id === item.id);
-      return sum + product.price * item.qty;
-    }, 0);
+    const lines = await purchasable(items);
+    if (!lines) return unavailable(res);
+    const calculatedTotal = lines.reduce((sum, i) => sum + i.price * i.qty, 0);
     if (calculatedTotal !== total)
       return res
         .status(409)
@@ -133,14 +177,17 @@ export async function createApp(
     const amount =
       mode === "full" ? calculatedTotal : Math.min(calculatedTotal, 250);
     try {
-      const razorpay = new Razorpay({
-        key_id: payment.keyId,
-        key_secret: payment.keySecret,
-      });
-      const order = await razorpay.orders.create({
+      const order = await gateway().orders.create({
         amount: amount * 100,
         currency: "INR",
         receipt: randomUUID(),
+      });
+      // Pin the server-priced order before opening the payment window.
+      await checkouts.insertOne({
+        _id: order.id,
+        lines,
+        mode,
+        createdAt: new Date(),
       });
       res.json({
         keyId: payment.keyId,
@@ -198,14 +245,25 @@ export async function createApp(
       )
     )
       return invalid();
-    const rows = await products
-      .find({ _id: { $in: items.map((i) => i.id) } })
-      .toArray();
-    if (rows.length !== items.length) return invalid();
-    const lines = items.map(({ id, qty }) => {
-      const { title, price } = rows.find((p) => p._id === id);
-      return { title, price, qty };
-    });
+    let lines;
+    if (demo) {
+      lines = await purchasable(items);
+      if (!lines) return unavailable(res);
+    } else {
+      const snapshot = await checkouts.findOne({
+        _id: req.body.razorpayOrderId,
+        mode,
+      });
+      if (
+        !snapshot ||
+        snapshot.lines.length !== items.length ||
+        snapshot.lines.some(
+          (line, i) => line.id !== items[i].id || line.qty !== items[i].qty,
+        )
+      )
+        return invalid();
+      lines = snapshot.lines;
+    }
     const total = lines.reduce((s, i) => s + i.price * i.qty, 0),
       paidNow = mode === "full" ? total : Math.min(total, 250);
     if (total !== req.body.total)
@@ -219,11 +277,7 @@ export async function createApp(
       if (expectedSignature !== req.body.razorpaySignature)
         return res.status(400).json({ error: "Payment verification failed." });
       try {
-        const razorpay = new Razorpay({
-          key_id: payment.keyId,
-          key_secret: payment.keySecret,
-        });
-        const paymentRecord = await razorpay.payments.fetch(
+        const paymentRecord = await gateway().payments.fetch(
           req.body.razorpayPaymentId,
         );
         method =

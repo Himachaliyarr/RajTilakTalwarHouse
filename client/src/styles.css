@@ -142,6 +142,21 @@
 [aria-pressed="true"].wishlist-toggle .icon {
   fill: currentColor;
 }
+.add-to-cart-btn:disabled,
+#qv-add-cart:disabled {
+  cursor: not-allowed;
+  color: #585652;
+  background: #ebe8e2;
+  opacity: 1;
+}
+#qv-desc,
+#qv-title,
+#products article {
+  overflow-wrap: anywhere;
+}
+#qv-desc {
+  white-space: pre-line;
+}
 #collections article {
   cursor: pointer;
 }

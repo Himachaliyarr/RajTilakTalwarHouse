@@ -141,7 +141,7 @@ test("storefront", async (t) => {
     async () => {
       const ref = await browser.newPage({ reducedMotion: "reduce" });
       const css = readdirSync("client/dist/assets").find((f) =>
-        f.endsWith(".css"),
+        /^store-.*\.css$/.test(f),
       );
       const products = await (await fetch(url + "/api/products")).json();
       let priceIndex = 0;

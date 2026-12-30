@@ -19,10 +19,12 @@
     "express": "^5.1.0",
     "express-rate-limit": "^8.2.0",
     "helmet": "^9.0.0",
+    "lucide-react": "^1.97.0",
     "mongodb": "^7.0.0",
     "razorpay": "^2.9.9",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@tailwindcss/container-queries": "^0.1.1",

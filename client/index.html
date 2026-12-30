@@ -75,7 +75,7 @@
             <svg class="icon text-title-lg" aria-hidden="true"><use href="#icon-search"/></svg>
           </button>
 
-          <a href="#orders" aria-label="My orders and wishlist" class="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-full text-on-deep-navy-blue hover:bg-light-primary-container transition-colors duration-state-change">
+          <a href="#orders" title="My orders, wishlist and Admin Login" aria-label="My orders, wishlist and Admin Login" aria-haspopup="dialog" class="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-full text-on-deep-navy-blue hover:bg-light-primary-container transition-colors duration-state-change">
             <svg class="icon text-title-lg" aria-hidden="true"><use href="#icon-person"/></svg>
           </a>
 
@@ -1111,7 +1111,13 @@
 <h2 class="font-headline text-headline-sm">My orders</h2>
 <button id="orders-close" aria-label="Close orders"><svg class="icon text-title-lg" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
 <div id="lookup"></div>
-<button class="underline" id="show-wishlist">View wishlist</button></div></div>
+<div class="flex flex-wrap items-center justify-between gap-2 border-t border-elegant-gold/40 pt-3">
+  <button class="underline min-h-11 text-body-sm" id="show-wishlist">View wishlist</button>
+  <a href="/admin/" class="inline-flex items-center gap-2 min-h-11 text-light-secondary font-label text-label-lg hover:underline">
+    Admin Login
+    <svg class="icon" aria-hidden="true"><use href="#icon-arrow_forward"/></svg>
+  </a>
+</div></div></div>
 <div id="cart-toast" hidden role="status" class="fixed bottom-6 right-6 z-50 px-gutter-lg py-3 rounded-sm bg-light-primary text-light-on-primary border border-elegant-gold shadow-lg flex items-center gap-gutter-sm font-label text-label-md">
       <svg class="icon text-royal-saffron text-title-md" aria-hidden="true"><use href="#icon-check_circle"/></svg>
       <span id="cart-toast-msg">Added to your shopping bag</span>
