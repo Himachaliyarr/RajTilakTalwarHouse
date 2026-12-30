@@ -20,7 +20,18 @@ const demo =
   process.env.DEMO_CHECKOUT === undefined
     ? dev
     : process.env.DEMO_CHECKOUT === "true";
-const app = await createApp(client.db(), { demo });
+if (!dev && demo)
+  throw Error("DEMO_CHECKOUT must not be enabled in production");
+if (!dev && (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET))
+  throw Error("Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET for production");
+const app = await createApp(client.db(), {
+  demo,
+  dev,
+  payment: {
+    keyId: process.env.RAZORPAY_KEY_ID,
+    keySecret: process.env.RAZORPAY_KEY_SECRET,
+  },
+});
 if (dev) {
   vite = await (
     await import("vite")
