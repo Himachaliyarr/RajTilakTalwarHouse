@@ -83,6 +83,24 @@
 .darbar-btn-gold:hover {
   background-color: #76541b;
 }
+.hero-banner {
+  display: flex;
+  align-items: center;
+  min-height: calc(100vh - 113px);
+  min-height: calc(100svh - 113px);
+}
+@media (max-width: 639px) {
+  .announcement-maroon > div {
+    flex-wrap: nowrap;
+    gap: 8px;
+    font-size: 10px;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  .announcement-maroon > div > span[aria-hidden="true"] {
+    display: none;
+  }
+}
 .rajasthani-jaali-bg {
   background-image:
     repeating-linear-gradient(

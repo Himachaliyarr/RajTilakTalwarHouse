@@ -136,6 +136,20 @@ test("storefront", async (t) => {
 
   await page.goto(url);
   await page.waitForSelector("#products article");
+  await t.test("hero fills the first screen on desktop and mobile", async () => {
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(() => document.fonts.ready);
+      const hero = await page
+        .locator("#top > section")
+        .first()
+        .boundingBox();
+      assert.ok(
+        Math.abs(hero.y + hero.height - 900) < 2,
+        "hero fills the first screen at " + width,
+      );
+    }
+  });
   await t.test(
     "original text and section geometry at desktop and mobile sizes",
     async () => {
@@ -202,9 +216,12 @@ test("storefront", async (t) => {
         const a = await snapshot(page),
           b = await snapshot(ref);
         assert.equal(a.length, b.length);
-        a.forEach((section, i) =>
-          assert.deepEqual(section, b[i], "section " + i + " at " + width),
-        );
+        a.forEach((section, i) => {
+          assert.equal(section[0], b[i][0], "section text " + i);
+          assert.equal(section[2], b[i][2], "section width " + i);
+          if (i !== 0)
+            assert.equal(section[1], b[i][1], "section height " + i);
+        });
       }
       await ref.close();
     },

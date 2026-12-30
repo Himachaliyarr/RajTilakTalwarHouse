@@ -27,6 +27,7 @@ Both panels use the same catalog when they share a database. Admin changes in th
 ## Storefront
 
 - The HTML sections and dialog layouts are in client/index.html. React renders products, bag items and order lookup in client/src/main.jsx. Checkout is in client/src/checkout.js.
+- Frontend API requests use the same origin by default. For a separate frontend/API deployment, copy `client/.env.example` to `client/.env`, set `VITE_API_BASE_URL` to the public API origin, and allow the frontend origin in the API's CORS configuration before building. Never put secrets in frontend environment variables.
 - Set public contact details and policy or social URLs in client/src/store.json. Use HTTPS or site-relative paths. Missing destinations remain inactive. Rebuild after changes.
 - server/catalog.json seeds missing records. Existing MongoDB records control prices. Original photographs are in client/public/images. When replacing photos, run `node scripts/optimize-photos.mjs` with FFmpeg installed to regenerate the WebP assets in client/src/images before building. The generated files are included for normal builds.
 - The stylesheet loads directly from the document head. The hero image is preloaded, while other photographs load as they approach the viewport. The demo and production servers compress text and cache content-hashed assets.

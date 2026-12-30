@@ -1,3 +1,5 @@
+import { API_BASE_URL } from "./api-url.js";
+
 const photos = import.meta.glob("./images/DSC*.webp", {
   eager: true,
   query: "?url",
@@ -6,6 +8,7 @@ const photos = import.meta.glob("./images/DSC*.webp", {
 export function image(p, large = false) {
   if (p.photoId)
     return (
+      API_BASE_URL +
       "/api/products/" +
       encodeURIComponent(p.id) +
       "/photos/" +

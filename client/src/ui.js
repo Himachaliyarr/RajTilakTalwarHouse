@@ -1,10 +1,12 @@
+import { API_BASE_URL } from "./api-url.js";
+
 export const el = (id) => document.getElementById(id);
 export const set = (id, value) => (el(id).textContent = value);
 export const click = (id, fn) => (el(id).onclick = fn);
 export const money = (n) => "₹" + n.toLocaleString("en-IN");
 export async function api(path, body) {
   const res = await fetch(
-    "/api/" + path,
+    API_BASE_URL + "/api/" + path,
     body && {
       method: "POST",
       headers: { "Content-Type": "application/json" },
