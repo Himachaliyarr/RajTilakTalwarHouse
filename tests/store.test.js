@@ -192,6 +192,26 @@ test("storefront", async (t) => {
       }
     },
   );
+  await t.test("Contact Us opens the footer on desktop and mobile", async () => {
+    const nav = await browser.newPage({ reducedMotion: "reduce" });
+    try {
+      for (const width of [1440, 390]) {
+        await nav.setViewportSize({ width, height: 900 });
+        await nav.goto(url);
+        const initial = await nav.locator("#footer").boundingBox();
+        if (width < 1024) await nav.click("#mobile-menu-btn");
+        await nav.locator("header").getByRole("link", { name: "Contact Us" }).click();
+        assert.equal(nav.url(), url + "/#footer");
+        const header = await nav.locator("header").boundingBox();
+        const footer = await nav.locator("#footer").boundingBox();
+        assert.equal(footer.height, initial.height);
+        const expectedTop = Math.max(header.y + header.height, 900 - footer.height);
+        assert.ok(Math.abs(footer.y - expectedTop) <= 3);
+      }
+    } finally {
+      await nav.close();
+    }
+  });
   await t.test(
     "original text and section geometry at desktop and mobile sizes",
     async () => {
