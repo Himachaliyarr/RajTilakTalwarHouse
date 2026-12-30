@@ -182,7 +182,6 @@ header {
 .bar,
 .utilities,
 nav,
-.brand,
 .spread,
 .toolbar,
 .filters,
@@ -200,20 +199,10 @@ nav,
   gap: clamp(18px, 5vw, 84px);
 }
 .brand {
-  gap: 10px;
-  font: 600 1.25rem var(--serif);
-  letter-spacing: 0.08em;
-  color: var(--gold);
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.brand small {
-  font:
-    700 0.69rem Lato,
-    sans-serif;
-  letter-spacing: 0.2em;
-  color: var(--gold);
-  margin: 3px 0 0;
+  display: block;
+  width: 174px;
+  max-width: 100%;
+  height: auto;
 }
 nav {
   align-self: stretch;
@@ -412,14 +401,6 @@ tbody tr:hover {
   height: 38px;
   color: var(--bronze);
 }
-.demo {
-  display: inline-block;
-  padding: 3px 8px;
-  background: #f6edd9;
-  color: #71470b;
-  border-radius: 5px;
-  font-size: 0.76rem;
-}
 .pager {
   gap: 12px;
   padding: 14px 24px;
@@ -600,7 +581,7 @@ dialog::backdrop {
     url("../src/images/hero.webp") 79% center / cover;
 }
 .portrait .brand {
-  transform: scale(1.15);
+  width: 230px;
 }
 .ornament {
   display: flex;
@@ -634,13 +615,8 @@ dialog::backdrop {
   position: relative;
   margin-top: 7px;
 }
-.inputIcon input {
-  padding-right: 48px;
-}
-.inputIcon button {
-  position: absolute;
-  top: 1px;
-  right: 2px;
+.inputIcon input::-ms-reveal {
+  display: none;
 }
 @media (max-width: 960px) {
   .toolbar {

@@ -8,6 +8,7 @@ const catalog = createRoot(el("catalog")),
   bag = createRoot(el("cart-items-list"));
 const search = el("store-search-input"),
   panel = el("search-bar-panel"),
+  searchToggle = el("search-toggle-btn"),
   menu = el("mobile-menu-panel");
 const all = (s) => [...document.querySelectorAll(s)];
 function read(key) {
@@ -211,11 +212,11 @@ function renderProducts() {
   catalog.render(
     <>
       {(filter || search.value) && (
-        <div className="mb-5 flex justify-between">
-          <strong>
-            {filter || "Search"} ({visible.length})
+        <div className="mb-5 flex justify-between gap-3">
+          <strong className="min-w-0 truncate">
+            {filter || `Search “${search.value.trim()}”`} ({visible.length})
           </strong>
-          <button className="underline" onClick={() => browse("")}>
+          <button className="shrink-0 underline" onClick={() => browse("")}>
             View all products
           </button>
         </div>
@@ -237,7 +238,8 @@ function renderProducts() {
 }
 function browse(name) {
   close();
-  menu.hidden = panel.hidden = true;
+  menu.hidden = true;
+  collapseSearch();
   search.value = "";
   filter = name;
   renderProducts();
@@ -263,30 +265,53 @@ collections.forEach((card) => {
 });
 all('a[href="#products"]').forEach((a) => (a.onclick = () => browse("")));
 click("mobile-menu-btn", () => {
-  panel.hidden = true;
+  collapseSearch();
   menu.hidden = !menu.hidden;
 });
 menu.onclick = () => (menu.hidden = true);
-click("search-toggle-btn", () => {
+function collapseSearch() {
+  searchToggle.setAttribute("aria-expanded", "false");
+}
+searchToggle.onclick = () => {
   menu.hidden = true;
-  if (!panel.hidden) return el("search-close-btn").click();
-  panel.hidden = false;
-  search.focus();
+  searchToggle.setAttribute("aria-expanded", "true");
+  search.focus({ preventScroll: true });
+};
+// Keep the results in place when a shopper moves from the field to a product.
+panel.addEventListener("focusout", (event) => {
+  if (!panel.contains(event.relatedTarget)) collapseSearch();
 });
+panel.addEventListener("pointerdown", (event) => {
+  if (event.target.closest("button")) event.preventDefault();
+});
+document.addEventListener("pointerdown", (event) => {
+  if (
+    !panel.contains(event.target) &&
+    searchToggle.getAttribute("aria-expanded") === "true"
+  )
+    collapseSearch();
+});
+search.onkeydown = (event) => {
+  if (event.key === "Enter" && !event.isComposing) search.blur();
+};
 search.oninput = () => {
   filter = "";
   renderProducts();
   el("products").scrollIntoView({ behavior: "instant" });
 };
 click("search-close-btn", () => {
-  panel.hidden = true;
+  searchToggle.focus({ preventScroll: true });
+  collapseSearch();
   search.value = "";
   renderProducts();
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     menu.hidden = true;
-    if (!panel.hidden) el("search-close-btn").click();
+    if (searchToggle.getAttribute("aria-expanded") === "true") {
+      e.preventDefault();
+      el("search-close-btn").click();
+    }
   }
 });
 for (const id of [

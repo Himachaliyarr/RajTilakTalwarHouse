@@ -2,15 +2,17 @@ import { databaseClient } from "./database.js";
 import { mkdir } from "node:fs/promises";
 import { serveStorefront } from "./static.js";
 import { createApp } from "./app.js";
+import { storeConfig } from "./config.js";
 const dev = process.argv.includes("--dev");
-const preview = dev && process.argv.includes("--demo");
-let uri = process.env.MONGODB_URI?.trim(),
+const config = storeConfig(process.env, dev);
+if (!dev && !config.payment.keyId)
+  console.warn("Online checkout disabled. Check server payment credentials.");
+let uri = dev ? undefined : process.env.MONGODB_URI.trim(),
   local,
   vite;
-if (!uri) {
-  if (!dev) throw Error("Set MONGODB_URI for production");
+if (dev) {
   const { MongoMemoryServer } = await import("mongodb-memory-server-core");
-  const dbPath = preview ? ".data/demo" : ".data";
+  const dbPath = ".data/dev";
   await mkdir(dbPath, { recursive: true });
   local = await MongoMemoryServer.create({
     instance: { dbPath, storageEngine: "wiredTiger" },
@@ -29,36 +31,23 @@ try {
   );
   process.exit(1);
 }
-const demo =
-  preview || process.env.DEMO_CHECKOUT === undefined
-    ? dev
-    : process.env.DEMO_CHECKOUT === "true";
-if (!dev && demo)
-  throw Error("DEMO_CHECKOUT must not be enabled in production");
-if (!dev && (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET))
-  throw Error("Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET for production");
-const app = await createApp(client.db(), {
-  demo,
-  dev,
-  adminPassword: process.env.ADMIN_PASSWORD,
-  payment: {
-    keyId: process.env.RAZORPAY_KEY_ID,
-    keySecret: process.env.RAZORPAY_KEY_SECRET,
-  },
-});
-if (dev && !preview) {
+const app = await createApp(client.db(), config);
+const reconciliation = app.locals.reconcilePayments;
+const timer = reconciliation && setInterval(reconciliation, 60_000);
+if (reconciliation) void reconciliation();
+if (dev) {
   vite = await (
     await import("vite")
   ).createServer({ server: { middlewareMode: true } });
   app.use(vite.middlewares);
 } else serveStorefront(app);
-const port = Number(
-  preview ? process.env.DEMO_PORT || 3010 : process.env.PORT || 3000,
-);
-const server = app.listen(port, dev ? "127.0.0.1" : "0.0.0.0", () =>
+const port = Number(process.env.PORT || 3000);
+const localOnly = dev || process.argv.includes("--local");
+const server = app.listen(port, localOnly ? "127.0.0.1" : "0.0.0.0", () =>
   console.log("Open in browser: http://127.0.0.1:" + port),
 );
 async function stop() {
+  clearInterval(timer);
   server.close();
   await vite?.close();
   await client.close();

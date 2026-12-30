@@ -6,12 +6,18 @@ import { MongoClient } from "mongodb";
 import { chromium } from "playwright";
 import { createApp } from "../server/app.js";
 import { serveStorefront } from "../server/static.js";
+import { paymentFixture } from "./payment-fixture.js";
 
 test("admin products, stock, order access and persistence", async (t) => {
   const mongo = await MongoMemoryServer.create();
   const client = await new MongoClient(mongo.getUri()).connect();
   const db = client.db("admin_tests");
-  const options = { demo: true, dev: true, adminPassword: crypto.randomUUID() };
+  const fixture = paymentFixture();
+  const options = {
+    payment: fixture.payment,
+    dev: true,
+    adminPassword: crypto.randomUUID(),
+  };
   const app = await createApp(db, options);
   serveStorefront(app);
   const server = app.listen(0, "127.0.0.1");
@@ -40,6 +46,20 @@ test("admin products, stock, order access and persistence", async (t) => {
   };
   assert.equal((await fetch(orders, { headers })).status, 401);
   assert.equal((await fetch(orders)).status, 403);
+  const session = async () => {
+    const response = await page.request.get(url + "/api/admin/session", {
+      headers,
+    });
+    assert.equal(response.status(), 200);
+    assert.equal(response.headers()["cache-control"], "no-store");
+    return response.json();
+  };
+  assert.deepEqual(await session(), { authenticated: false });
+  const sessionStatuses = [];
+  page.on("response", (response) => {
+    if (response.url() === url + "/api/admin/session")
+      sessionStatuses.push(response.status());
+  });
   for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 812 });
     await page.goto(url);
@@ -49,13 +69,25 @@ test("admin products, stock, order access and persistence", async (t) => {
     assert.equal(page.url(), url + "/admin/");
   }
   await page.evaluate(() => document.fonts.ready);
+  assert.deepEqual(sessionStatuses, [200, 200]);
+  assert.equal(await page.getAttribute("#password", "type"), "password");
+  assert.equal(
+    await page.getByRole("button", { name: /show password/i }).count(),
+    0,
+  );
   await shot("signin");
   await page.fill("#password", "wrong");
   await page.click("button.primary");
   await page.waitForSelector("[role=alert]");
+  assert.equal(await page.inputValue("#password"), "");
   await page.fill("#password", options.adminPassword);
   await page.click("button.primary");
   await page.waitForSelector("tbody tr");
+  assert.deepEqual(await session(), { authenticated: true });
+  assert.ok(!(await page.content()).includes(options.adminPassword));
+  assert.ok(
+    !(await page.evaluate(() => document.cookie)).includes("rtth_dev_admin"),
+  );
   assert.equal(await page.locator("tbody tr").count(), 8);
   await page
     .locator("tbody img")
@@ -141,7 +173,16 @@ test("admin products, stock, order access and persistence", async (t) => {
     mode: "advance",
     method: "Card",
   };
-  const post = () => page.request.post(url + "/api/orders", { data: order });
+  const post = async () => {
+    const response = await page.request.post(url + "/api/payments/order", {
+      data: order,
+    });
+    if (!response.ok()) return response;
+    const { orderId } = await response.json();
+    return page.request.post(url + "/api/orders", {
+      data: { ...order, ...fixture.proof(orderId) },
+    });
+  };
   assert.equal((await post()).status(), 201);
   order.requestId = crypto.randomUUID();
   const sw = page.getByRole("switch", {
@@ -170,12 +211,30 @@ test("admin products, stock, order access and persistence", async (t) => {
   assert.equal((await post()).status(), 409);
   await page.getByRole("link", { name: "Orders" }).click();
   await page.getByText("Sample Customer").waitFor();
+  const listing = await page.request.get(orders + "?page=1", { headers });
+  assert.equal(listing.status(), 200);
+  assert.equal((await listing.json()).total, 1);
+  await page.reload();
+  await page.getByText("Sample Customer").waitFor();
+  const search = page.getByPlaceholder("Order ID, customer or phone");
+  const searched = page.waitForRequest((req) =>
+    req.url().includes("/api/admin/orders"),
+  );
+  await search.fill(order.phone);
+  const request = await searched;
+  assert.equal(request.method(), "POST");
+  assert.equal(request.url(), orders);
+  assert.equal(request.postDataJSON().q, order.phone);
   await page.getByRole("button", { name: "View", exact: true }).click();
   await dialog.getByText("Admin sample", { exact: false }).waitFor();
   assert.match(await dialog.innerText(), /₹1,250/);
   await shot("receipt");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Live", exact: true }).click();
+  assert.equal(
+    await page.getByRole("button", { name: /^(Live|Demo)$/ }).count(),
+    0,
+  );
+  await search.fill("no-such-customer");
   await page.getByText("No orders found").waitFor();
   assert.equal(
     (
@@ -187,9 +246,21 @@ test("admin products, stock, order access and persistence", async (t) => {
   );
   await createApp(db, options);
   assert.equal((await products()).length, 7);
+  const audit = await db.collection("admin_audit").find().toArray();
+  assert.deepEqual(
+    audit.map((row) => row.action),
+    ["create", "update", "unavailable", "delete", "delete"],
+  );
+  for (const value of [options.adminPassword, order.phone, order.address])
+    assert.ok(!JSON.stringify(audit).includes(value));
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForSelector("#password");
+  assert.deepEqual(await session(), { authenticated: false });
   assert.equal((await page.request.get(orders, { headers })).status(), 401);
+  assert.equal(
+    (await page.request.post(orders, { headers, data: {} })).status(),
+    401,
+  );
 
   await t.test(
     "a captured checkout keeps its price and items across an admin change",
@@ -197,10 +268,16 @@ test("admin products, stock, order access and persistence", async (t) => {
       const keySecret = crypto.randomUUID();
       const provider = {
         orders: {
-          create: async ({ amount }) => ({ id: "order_fixture", amount }),
+          create: async ({ amount, currency }) => ({
+            id: "order_fixture",
+            amount,
+            currency,
+          }),
         },
         payments: {
           fetch: async () => ({
+            id: "pay_fixture",
+            currency: "INR",
             order_id: "order_fixture",
             method: "card",
             amount: 25000,

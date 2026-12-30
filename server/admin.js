@@ -1,5 +1,4 @@
 import express from "express";
-import { rateLimit } from "express-rate-limit";
 import {
   createHash,
   randomBytes,
@@ -11,6 +10,7 @@ import catalog from "./catalog.json" with { type: "json" };
 
 const maxBytes = 8 * 1024 * 1024;
 const sessionTTL = 8 * 60 * 60 * 1000;
+const idleTTL = 30 * 60 * 1000;
 const digest = (value) => createHash("sha256").update(value).digest();
 const error = (res, status, message) =>
   res.status(status).json({ error: message });
@@ -99,10 +99,37 @@ function productData(body) {
   return { ...values, price: body.price, available: body.available };
 }
 
-export function adminRouter({ products, orders, password, dev, demo }) {
+export function adminRouter({
+  products,
+  orders,
+  password,
+  dev,
+  limitRequests,
+  audit,
+}) {
   const admin = express.Router();
   const sessions = new Map();
-  const cookie = demo ? "rtth_demo_admin" : "rtth_admin";
+  const cookie = dev ? "rtth_dev_admin" : "__Secure-rtth_admin";
+  const sessionKey = (req) => {
+    const token = req.headers.cookie
+      ?.split(/;\s*/)
+      .find((entry) => entry.startsWith(cookie + "="))
+      ?.slice(cookie.length + 1);
+    return token && digest(token).toString("hex");
+  };
+  async function record(action, productId) {
+    // Record changes without customer details, passwords or session identifiers.
+    try {
+      await audit.insertOne({
+        actor: "owner",
+        action,
+        productId,
+        at: new Date(),
+      });
+    } catch {
+      console.error("Admin audit write failed.");
+    }
+  }
   const options = {
     path: "/api/admin",
     httpOnly: true,
@@ -115,7 +142,7 @@ export function adminRouter({ products, orders, password, dev, demo }) {
       return error(
         res,
         503,
-        "Set ADMIN_PASSWORD to 16 or more characters and restart the server.",
+        "Admin sign-in is unavailable. Contact the store owner.",
       );
     // Browser form submissions cannot set this header. No cross-origin access is enabled.
     if (
@@ -127,12 +154,7 @@ export function adminRouter({ products, orders, password, dev, demo }) {
   });
   admin.post(
     "/login",
-    rateLimit({
-      windowMs: 15 * 60 * 1000,
-      limit: 10,
-      skipSuccessfulRequests: true,
-      message: { error: "Too many attempts. Try again in 15 minutes." },
-    }),
+    limitRequests("admin-login", 6, 15 * 60 * 1000, true),
     express.json({ limit: "2kb" }),
     (req, res) => {
       const input = req.body?.password;
@@ -141,41 +163,56 @@ export function adminRouter({ products, orders, password, dev, demo }) {
         !timingSafeEqual(digest(input), digest(password))
       )
         return error(res, 401, "Incorrect password.");
-      for (const [token, until] of sessions)
-        if (until <= Date.now()) sessions.delete(token);
+      const now = Date.now();
+      sessions.delete(sessionKey(req));
+      for (const [key, session] of sessions)
+        if (session.idle <= now || session.until <= now) sessions.delete(key);
       const token = randomBytes(32).toString("hex");
-      sessions.set(token, Date.now() + sessionTTL);
+      sessions.set(digest(token).toString("hex"), {
+        idle: now + idleTTL,
+        until: now + sessionTTL,
+      });
       res
         .cookie(cookie, token, { ...options, maxAge: sessionTTL })
         .json({ ok: true });
     },
   );
+  function currentSession(req) {
+    const token = sessionKey(req);
+    const session = sessions.get(token);
+    const now = Date.now();
+    if (!session || session.idle <= now || session.until <= now) {
+      sessions.delete(token);
+      return null;
+    }
+    session.idle = now + idleTTL;
+    return token;
+  }
+  // A signed-out visitor can load the login form without an authentication error.
+  admin.get("/session", (req, res) => {
+    res.json({ authenticated: Boolean(currentSession(req)) });
+  });
   admin.use((req, res, next) => {
-    const token = req.headers.cookie
-      ?.split(/;\s*/)
-      .find((entry) => entry.startsWith(cookie + "="))
-      ?.slice(cookie.length + 1);
-    if (!(sessions.get(token) > Date.now()))
-      return error(res, 401, "Please sign in to continue.");
+    const token = currentSession(req);
+    if (!token) return error(res, 401, "Please sign in to continue.");
     res.locals.token = token;
     next();
   });
-  admin.get("/session", (req, res) => res.json({ ok: true }));
   admin.post("/logout", (req, res) => {
     sessions.delete(res.locals.token);
     res.clearCookie(cookie, options).sendStatus(204);
   });
-  admin.get("/orders", async (req, res) => {
-    const page = Math.max(
-      1,
-      Math.min(100000, parseInt(req.query.page, 10) || 1),
-    );
-    const query = {};
-    if (req.query.mode === "demo" || req.query.mode === "live")
-      query.demo = req.query.mode === "demo";
-    const term = String(req.query.q || "")
-      .trim()
-      .slice(0, 80);
+  // Older clients can still page through orders. Keep search terms in POST bodies.
+  admin.get("/orders", listOrders);
+  admin.post("/orders", express.json({ limit: "2kb" }), listOrders);
+  async function listOrders(req, res) {
+    const { page: pageNumber, q } =
+      req.method === "POST" ? req.body || {} : req.query;
+    if (req.method !== "POST" && q)
+      return error(res, 400, "Refresh the admin page to search orders.");
+    const page = Math.max(1, Math.min(100000, parseInt(pageNumber, 10) || 1));
+    const query = { demo: false };
+    const term = (typeof q === "string" ? q : "").trim().slice(0, 80);
     if (term) {
       const fragment = new RegExp(
         term.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&"),
@@ -188,7 +225,27 @@ export function adminRouter({ products, orders, password, dev, demo }) {
     const limit = 20;
     const [rows, total] = await Promise.all([
       orders
-        .find(query, { projection: { _id: 0 } })
+        .find(query, {
+          projection: {
+            _id: 0,
+            id: 1,
+            date: 1,
+            status: 1,
+            name: 1,
+            phone: 1,
+            address: 1,
+            pincode: 1,
+            total: 1,
+            paidNow: 1,
+            codDue: 1,
+            method: 1,
+            paymentMode: 1,
+            paymentId: 1,
+            "items.title": 1,
+            "items.qty": 1,
+            "items.price": 1,
+          },
+        })
         .sort({ date: -1, id: 1 })
         .skip((page - 1) * limit)
         .limit(limit)
@@ -196,7 +253,7 @@ export function adminRouter({ products, orders, password, dev, demo }) {
       orders.countDocuments(query),
     ]);
     res.json({ rows, total, page, pages: Math.ceil(total / limit) });
-  });
+  }
 
   const conflict = (res) =>
     error(
@@ -243,6 +300,7 @@ export function adminRouter({ products, orders, password, dev, demo }) {
       const result = await products.updateOne(target(req), { $set: fields });
       if (!result.matchedCount) return conflict(res);
     }
+    await record(req.params.id ? "update" : "create", id);
     res.status(req.params.id ? 200 : 201).json({ id });
   }
   const json = express.json({ limit: "11mb" });
@@ -258,6 +316,10 @@ export function adminRouter({ products, orders, password, dev, demo }) {
         $set: { available: req.body.available, revision: randomUUID() },
       });
       if (!result.matchedCount) return conflict(res);
+      await record(
+        req.body.available ? "available" : "unavailable",
+        req.params.id,
+      );
       res.sendStatus(204);
     },
   );
@@ -268,6 +330,7 @@ export function adminRouter({ products, orders, password, dev, demo }) {
       ? (await products.replaceOne(target(req), { deleted: true })).matchedCount
       : (await products.deleteOne(target(req))).deletedCount;
     if (!removed) return conflict(res);
+    await record("delete", req.params.id);
     res.sendStatus(204);
   });
   return admin;

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import brandLogo from "../src/images/rajtilak-logo.webp";
 import {
   Package,
   ClipboardList,
@@ -10,8 +11,6 @@ import {
   X,
   Trash2,
   Pencil,
-  Eye,
-  EyeOff,
   ArrowRight,
   RefreshCw,
   Camera,
@@ -24,6 +23,15 @@ import {
 import { image } from "../src/product-image";
 
 const money = (value) => "₹" + value.toLocaleString("en-IN");
+let sessionTimeout;
+function resetSessionTimer(active) {
+  clearTimeout(sessionTimeout);
+  if (active)
+    sessionTimeout = setTimeout(
+      () => window.dispatchEvent(new Event("expired")),
+      30 * 60 * 1000,
+    );
+}
 const date = (d) =>
   new Date(d).toLocaleString("en-IN", {
     dateStyle: "medium",
@@ -41,37 +49,42 @@ async function request(path, method = "GET", body, revision) {
     body: JSON.stringify(body),
     cache: "no-store",
   });
-  if (response.status === 204) return;
-  const data = await response.json().catch(() => ({}));
+  const data =
+    response.status === 204
+      ? undefined
+      : await response.json().catch(() => ({}));
   if (!response.ok) {
     if (response.status === 401 && path !== "admin/login")
       window.dispatchEvent(new Event("expired"));
-    throw Error(data.error || "Could not complete the request. Try again.");
+    throw Error(data?.error || "Could not complete the request. Try again.");
   }
+  if (path.startsWith("admin/"))
+    resetSessionTimer(path !== "admin/logout" && data?.authenticated !== false);
   return data;
 }
 function Brand() {
   return (
-    <div className="brand">
-      <img src="/crest.svg" alt="" width="44" height="44" />
-      <div>
-        Raj Tilak<small>Talwar House</small>
-      </div>
-    </div>
+    <img
+      className="brand"
+      src={brandLogo}
+      alt="Raj Tilak Talwar House"
+      width="600"
+      height="199"
+    />
   );
 }
 function Login({ onLogin, notice }) {
-  const [visible, show] = useState(false),
-    [error, setError] = useState(notice),
+  const [error, setError] = useState(notice),
     [waiting, wait] = useState(false);
   async function submit(e) {
     e.preventDefault();
     wait(true);
     setError("");
     try {
-      await request("admin/login", "POST", {
-        password: e.target.password.value,
-      });
+      const field = e.currentTarget.elements.password;
+      const password = field.value;
+      field.value = "";
+      await request("admin/login", "POST", { password });
       onLogin();
     } catch (e) {
       setError(e.message);
@@ -88,7 +101,7 @@ function Login({ onLogin, notice }) {
             ◆
           </div>
         </div>
-        <form onSubmit={submit}>
+        <form method="post" onSubmit={submit}>
           <div className="eyebrow">
             <LockKeyhole /> Store admin
           </div>
@@ -101,16 +114,8 @@ function Login({ onLogin, notice }) {
               name="password"
               autoComplete="current-password"
               required
-              type={visible ? "text" : "password"}
+              type="password"
             />
-            <button
-              type="button"
-              className="icon"
-              aria-label={visible ? "Hide password" : "Show password"}
-              onClick={() => show(!visible)}
-            >
-              {visible ? <EyeOff /> : <Eye />}
-            </button>
           </div>
           {error && <p role="alert">{error}</p>}
           <button className="primary" disabled={waiting}>
@@ -603,7 +608,7 @@ function OrderDetails({ o, close }) {
     <Dialog title="Order details" close={close}>
       <div className="fields details">
         <div>
-          <div className="eyebrow">{o.demo ? "Demo order" : "Live order"}</div>
+          <div className="eyebrow">Order ID</div>
           <h3>{o.id}</h3>
           <p className="muted">
             {date(o.date)} IST · {o.status}
@@ -654,8 +659,7 @@ function OrderDetails({ o, close }) {
   );
 }
 function Orders() {
-  const [mode, setMode] = useState("all"),
-    [search, setSearch] = useState(""),
+  const [search, setSearch] = useState(""),
     [page, setPage] = useState(1),
     [result, setResult] = useState(),
     [error, setError] = useState(""),
@@ -669,9 +673,10 @@ function Orders() {
     const timer = setTimeout(
       async () => {
         try {
-          const next = await request(
-            "admin/orders?" + new URLSearchParams({ mode, page, q: search }),
-          );
+          const next = await request("admin/orders", "POST", {
+            page,
+            q: search,
+          });
           if (active) setResult(next);
         } catch (e) {
           if (active) setError(e.message);
@@ -685,26 +690,12 @@ function Orders() {
       active = false;
       clearTimeout(timer);
     };
-  }, [search, page, mode, version]);
+  }, [search, page, version]);
   return (
     <>
       <Heading title="Orders" />
       <section className="panel">
         <div className="toolbar">
-          <div className="filters">
-            {["all", "live", "demo"].map((m) => (
-              <button
-                key={m}
-                aria-pressed={m === mode}
-                onClick={() => {
-                  setMode(m);
-                  setPage(1);
-                }}
-              >
-                {m === "all" ? "All orders" : m === "live" ? "Live" : "Demo"}
-              </button>
-            ))}
-          </div>
           <SearchBox
             placeholder="Order ID, customer or phone"
             value={search}
@@ -740,8 +731,7 @@ function Orders() {
                 {result.rows.map((o) => (
                   <tr key={o.id}>
                     <td className="identity">
-                      <strong>{o.id}</strong>{" "}
-                      {o.demo && <b className="demo">Demo</b>}
+                      <strong>{o.id}</strong>
                       <small>{date(o.date)} IST</small>
                     </td>
                     <td className="category">
@@ -796,6 +786,7 @@ function App() {
     );
   useEffect(() => {
     const expire = () => {
+      resetSessionTimer(false);
       setSigned(false);
       notify("Your session ended. Sign in again.");
     };
@@ -804,9 +795,9 @@ function App() {
     window.addEventListener("expired", expire);
     window.addEventListener("hashchange", navigate);
     request("admin/session")
-      .then(() => setSigned(true))
+      .then(({ authenticated }) => setSigned(authenticated === true))
       .catch((e) => {
-        notify(e.message === "Please sign in to continue." ? "" : e.message);
+        notify(e.message);
         setSigned(false);
       });
     return () => {

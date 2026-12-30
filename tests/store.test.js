@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { serveStorefront } from "../server/static.js";
 import { createApp } from "../server/app.js";
 import { databaseClient } from "../server/database.js";
+import { paymentFixture } from "./payment-fixture.js";
 
 test("Atlas uses rtth by default and honors explicit database names", async () => {
   for (const [uri, name] of [
@@ -25,7 +26,8 @@ test("storefront", async (t) => {
   const local = await MongoMemoryServer.create();
   const client = await new MongoClient(local.getUri()).connect();
   const db = client.db("test");
-  const app = await createApp(db, { demo: true });
+  const fixture = paymentFixture();
+  const app = await createApp(db, { payment: fixture.payment });
   serveStorefront(app);
   const server = app.listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
@@ -35,8 +37,8 @@ test("storefront", async (t) => {
     await client.close();
     await local.stop();
   });
-  const post = (body, path = "") =>
-    fetch(url + "/api/orders" + path, {
+  const post = (body, path = "orders") =>
+    fetch(url + "/api/" + path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -55,32 +57,39 @@ test("storefront", async (t) => {
         mode: "full",
         method: "Card",
       };
-      assert.equal((await post({ ...body, total: 2 })).status, 409);
+      const start = (data) => post(data, "payments/order");
+      assert.equal((await start({ ...body, total: 2 })).status, 409);
       assert.equal(
-        (await post({ ...body, items: [{ id: "DSC08567", qty: -1 }] })).status,
+        (await start({ ...body, items: [{ id: "DSC08567", qty: -1 }] })).status,
         400,
       );
-      const response = await post(body);
+      assert.equal((await post({ ...body, demo: true })).status, 400);
+      assert.equal(await db.collection("orders").countDocuments(), 0);
+      const { orderId } = await (await start(body)).json();
+      const paid = { ...body, ...fixture.proof(orderId) };
+      const response = await post(paid);
       assert.equal(response.status, 201);
       const order = await response.json();
       assert.equal(order.paidNow, 5000);
       assert.equal(order.codDue, 0);
-      assert.equal((await (await post(body)).json()).id, order.id);
+      assert.equal((await (await post(paid)).json()).id, order.id);
       assert.equal(await db.collection("orders").countDocuments(), 1);
       assert.equal(
-        (await post({ id: order.id, phone: "1111111111" }, "/lookup")).status,
+        (await post({ id: order.id, phone: "1111111111" }, "orders/lookup"))
+          .status,
         404,
       );
       const tracked = await (
-        await post({ id: order.id, phone: body.phone }, "/lookup")
+        await post({ id: order.id, phone: body.phone }, "orders/lookup")
       ).json();
       assert.equal(tracked.id, order.id);
       assert.equal(tracked.address, undefined);
       await db
         .collection("orders")
-        .updateOne({ id: order.id }, { $set: { demo: false } });
+        .updateOne({ id: order.id }, { $set: { demo: true } });
       assert.equal(
-        (await post({ id: order.id, phone: body.phone }, "/lookup")).status,
+        (await post({ id: order.id, phone: body.phone }, "orders/lookup"))
+          .status,
         404,
       );
     },
@@ -131,11 +140,21 @@ test("storefront", async (t) => {
     },
   );
   const page = await browser.newPage({ reducedMotion: "reduce" });
+  await fixture.attach(page);
   page.setDefaultTimeout(5000);
   page.on("pageerror", console.error);
 
   await page.goto(url);
   await page.waitForSelector("#products article");
+  assert.doesNotMatch(
+    await page.content(),
+    /demo checkout|demo payment|rzp-confirm-btn/i,
+  );
+  const reviews = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "What Our Customers Say" }),
+  });
+  assert.equal(await reviews.locator("article").count(), 6);
+  assert.equal(await reviews.getByText(/^Sample 0[1-6]$/).count(), 6);
   await t.test(
     "hero fills the first screen on desktop and mobile",
     async () => {
@@ -249,6 +268,60 @@ test("storefront", async (t) => {
     },
   );
   await t.test(
+    "header search expands inline, collapses on blur and keeps results clickable",
+    async () => {
+      const toggle = page.locator("#search-toggle-btn");
+      const input = page.locator("#store-search-input");
+      const panel = page.locator("#search-bar-panel");
+      for (const width of [320, 390, 640, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 850 });
+        const initial = await panel.boundingBox();
+        const header = await page.locator("header").boundingBox();
+        const cart = await page.locator("#header-cart-btn").boundingBox();
+        assert.equal(await input.isVisible(), false);
+        await toggle.click();
+        assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+        assert.ok(await input.evaluate((el) => el === document.activeElement));
+        const open = await panel.boundingBox();
+        assert.ok(open.width > initial.width + 100 && open.x >= 0);
+        assert.equal(
+          (await page.locator("header").boundingBox()).height,
+          header.height,
+        );
+        assert.equal(
+          (await page.locator("#header-cart-btn").boundingBox()).x,
+          cart.x,
+        );
+        assert.equal(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+          width,
+        );
+        await page.locator("#header-cart-btn").focus();
+        assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+        assert.equal(await input.isVisible(), false);
+        assert.equal((await panel.boundingBox()).width, initial.width);
+      }
+      await toggle.click();
+      await input.fill("khanda sword");
+      await page
+        .locator("#products article:only-child .quick-view-btn")
+        .click();
+      assert.equal(await input.isVisible(), false);
+      assert.match(await page.innerText("#qv-title"), /khanda/i);
+      await page.click("#qv-close");
+      await toggle.click();
+      assert.equal(await input.inputValue(), "khanda sword");
+      await input.press("Enter");
+      assert.equal(await input.isVisible(), false);
+      await toggle.click();
+      await input.press("Escape");
+      assert.equal(await input.isVisible(), false);
+      assert.equal(await input.inputValue(), "");
+      assert.ok(await toggle.evaluate((el) => el === document.activeElement));
+      await page.locator("#products article").nth(7).waitFor();
+    },
+  );
+  await t.test(
     "search, wishlist, bag, advance checkout and tracking",
     async () => {
       const click = (s) => page.locator(s).first().click();
@@ -288,8 +361,6 @@ test("storefront", async (t) => {
         await page.fill("#chk-" + key, value);
       await click("[data-mode=advance]");
       await click("#checkout-pay-btn");
-      await click("[data-method=Card]");
-      await click("#rzp-confirm-btn");
       await page.waitForSelector("#success-order-id");
       const id = await page.innerText("#success-order-id");
       assert.equal(await page.innerText("#success-cod-due"), "₹4,750");
@@ -303,7 +374,7 @@ test("storefront", async (t) => {
     },
   );
   await t.test(
-    "local photographs, collection filtering and full demo payment",
+    "local photographs, collection filtering and full verified payment",
     async () => {
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.reload();
@@ -332,7 +403,6 @@ test("storefront", async (t) => {
       }))
         await page.fill("#chk-" + key, value);
       await page.click("#checkout-pay-btn");
-      await page.click("#rzp-confirm-btn");
       await page.waitForSelector("#success-order-id");
       assert.equal(await page.innerText("#success-cod-due"), "₹0");
       assert.equal(await page.innerText("#cart-count-badge"), "0");

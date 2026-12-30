@@ -1,4 +1,4 @@
-import { api, el, click, set, open, money } from "./ui";
+import { api, el, set, open, money } from "./ui";
 
 async function pay(data) {
   if (!window.Razorpay)
@@ -10,11 +10,7 @@ async function pay(data) {
         reject(Error("Unable to load Razorpay. Please retry."));
       document.head.append(script);
     });
-  const order = await api("payments/order", {
-    items: data.items,
-    mode: data.mode,
-    total: data.total,
-  });
+  const order = await api("payments/order", data);
   return new Promise((resolve, reject) => {
     new window.Razorpay({
       key: order.keyId,
@@ -35,7 +31,7 @@ async function pay(data) {
 }
 const modal = el("checkout-modal");
 function step(name) {
-  for (const s of ["details", "razorpay", "success"])
+  for (const s of ["details", "success"])
     el("checkout-step-" + s).hidden = s !== name;
   modal.scrollTop = 0;
 }
@@ -51,12 +47,10 @@ export async function checkout(cart, clear) {
   const total = cart.reduce((sum, p) => sum + p.qty * p.price, 0);
   const items = cart.map(({ id, qty }) => ({ id, qty }));
   const submit = el("checkout-pay-btn");
-  let demo,
-    mode = "full",
-    method = "UPI / QR",
+  let mode = "full",
     data;
   step("details");
-  error.hidden = el("checkout-form-error").hidden = el("demo").hidden = true;
+  error.hidden = el("checkout-form-error").hidden = true;
   set(
     "checkout-order-summary",
     cart.reduce((s, i) => s + i.qty, 0) +
@@ -66,19 +60,11 @@ export async function checkout(cart, clear) {
   set("checkout-full-amount", money(total));
   set("checkout-cod-balance", money(Math.max(0, total - 250)));
   function update() {
+    if (submit.disabled) return;
     const amount = money(mode === "full" ? total : Math.min(total, 250));
     submit.textContent = pending
       ? "Retry order confirmation"
-      : demo
-        ? "Continue to demo payment · " + amount
-        : "Pay " + amount + " via Razorpay";
-    set("rzp-pay-amount", amount);
-    set(
-      "rzp-mode-label",
-      mode === "full"
-        ? "Complete Payment Online"
-        : "Advance + Cash on Delivery",
-    );
+      : "Pay " + amount + " via Razorpay";
   }
   for (const input of modal.querySelectorAll("input[type=radio]")) {
     input.checked = input.value === mode;
@@ -87,21 +73,21 @@ export async function checkout(cart, clear) {
       update();
     };
   }
-  const methods = modal.querySelectorAll("[data-method]");
-  for (const btn of methods)
-    btn.onclick = () => {
-      method = btn.dataset.method;
-      methods.forEach((b) => b.setAttribute("aria-pressed", b === btn));
-    };
-  methods[0].click();
   submit.disabled = true;
+  submit.textContent = "Checking payment availability…";
   open("checkout-modal");
   try {
-    ({ demo } = await api("health"));
+    const health = await api("health");
+    if (health.checkout !== "live") {
+      submit.textContent = "Payment unavailable";
+      return fail(
+        "Online checkout is temporarily unavailable. Please try again later.",
+      );
+    }
   } catch {
+    submit.textContent = "Payment unavailable";
     return fail("Checkout unavailable. Reopen checkout to retry.");
   }
-  el("demo").hidden = !demo;
   submit.disabled = false;
   update();
   async function confirm() {
@@ -109,10 +95,7 @@ export async function checkout(cart, clear) {
     modal.dataset.busy = "true";
     error.hidden = true;
     try {
-      if (!pending) {
-        if (!demo) Object.assign(data, await pay(data));
-        pending = { ...data, method };
-      }
+      if (!pending) pending = { ...data, ...(await pay(data)) };
       const order = await api("orders", pending);
       pending = null;
       clear();
@@ -129,8 +112,6 @@ export async function checkout(cart, clear) {
         .forEach((n) => (n.value = ""));
       step("success");
     } catch (e) {
-      if (demo && /Prices changed|no longer available/.test(e.message))
-        pending = null;
       fail(
         pending?.razorpayPaymentId
           ? "Payment reference " +
@@ -163,12 +144,13 @@ export async function checkout(cart, clear) {
     el("checkout-form-error").hidden = !invalid;
     if (invalid)
       return el("checkout-form-error").scrollIntoView({ block: "center" });
-    data = { ...fields, mode, items, total, requestId: crypto.randomUUID() };
-    if (demo) step("razorpay");
-    else confirm();
+    // Keep the same server-side attempt when reopening the same payment window.
+    if (
+      !data ||
+      data.mode !== mode ||
+      Object.keys(fields).some((key) => fields[key] !== data[key])
+    )
+      data = { ...fields, mode, items, total, requestId: crypto.randomUUID() };
+    confirm();
   };
-  click("rzp-back-btn", () => {
-    if (!pending) step("details");
-  });
-  click("rzp-confirm-btn", confirm);
 }
