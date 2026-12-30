@@ -1,180 +1,422 @@
-import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import "./styles.css";
+import { useState } from "react";
+import { api, el, set, click, open, close, money, toast } from "./ui";
+import { checkout } from "./checkout";
 
-const rupees = (value) =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(value);
-
-function App() {
-  const [products, setProducts] = useState([]);
-  const [cart, setCart] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("rtth-cart") || "[]");
-    } catch {
-      return [];
-    }
-  });
-  const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    fetch("/api/products")
-      .then((response) => {
-        if (!response.ok) throw new Error("Could not load products");
-        return response.json();
-      })
-      .then((rows) => setProducts(rows))
-      .catch((reason) => setError(reason.message))
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => {
-    localStorage.setItem("rtth-cart", JSON.stringify(cart));
-  }, [cart]);
-
-  const visibleProducts = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return query
-      ? products.filter((product) =>
-          `${product.title} ${product.category} ${product.summary}`
-            .toLowerCase()
-            .includes(query),
-        )
-      : products;
-  }, [products, search]);
-
-  const cartCount = cart.reduce((sum, item) => sum + item.qty, 0);
-  const cartTotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-
-  const addToCart = (product) => {
-    setCart((current) => {
-      const existing = current.find((item) => item.id === product.id);
-      if (existing)
-        return current.map((item) =>
-          item.id === product.id ? { ...item, qty: item.qty + 1 } : item,
-        );
-      return [
-        ...current,
-        { id: product.id, title: product.title, price: product.price, qty: 1 },
-      ];
-    });
-  };
-
-  const changeQuantity = (id, change) => {
-    setCart((current) =>
-      current
-        .map((item) =>
-          item.id === id ? { ...item, qty: item.qty + change } : item,
-        )
-        .filter((item) => item.qty > 0),
-    );
-  };
-
-  return (
-    <div className="store">
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark">RT</span>
-          <div>
-            <strong>Raj Tilak</strong>
-            <span>Talwar House</span>
+const catalog = createRoot(el("catalog")),
+  bag = createRoot(el("cart-items-list"));
+const search = el("store-search-input"),
+  panel = el("search-bar-panel"),
+  menu = el("mobile-menu-panel");
+const all = (s) => [...document.querySelectorAll(s)];
+const photos = import.meta.glob("./images/DSC*.webp", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+function image(p, large = false) {
+  const file = p.img.replace(/\.jpg$/i, large ? "-large.webp" : ".webp");
+  return photos["./images/" + file] ?? "/images/" + encodeURIComponent(p.img);
+}
+function read(key) {
+  try {
+    const list = JSON.parse(localStorage.getItem(key));
+    if (Array.isArray(list)) return list;
+  } catch {}
+  return [];
+}
+function save(key, list) {
+  try {
+    localStorage.setItem(key, JSON.stringify(list));
+  } catch {
+    toast("Browser storage unavailable");
+  }
+}
+let products = [],
+  cart = [],
+  saved = new Set(read("rtth-wishlist")),
+  filter = "",
+  preview;
+function change(p, qty) {
+  cart = cart.filter((i) => i.id !== p.id);
+  if (qty > 0) cart.push({ ...p, qty: Math.min(qty, 9999) });
+  cart.sort((a, b) => a.title.localeCompare(b.title));
+  save(
+    "rtth-cart",
+    cart.map(({ id, qty }) => ({ id, qty })),
+  );
+  renderBag();
+}
+function add(p) {
+  change(p, (cart.find((i) => i.id === p.id)?.qty || 0) + 1);
+  set("added-title", p.title);
+  open("cart-choice");
+}
+function renderBag() {
+  const count = cart.reduce((s, i) => s + i.qty, 0);
+  set("cart-count-badge", count);
+  set("cart-total-qty", count);
+  set(
+    "cart-drawer-subtitle",
+    count + " item" + (count === 1 ? "" : "s") + " selected",
+  );
+  set("cart-subtotal", money(cart.reduce((s, i) => s + i.price * i.qty, 0)));
+  el("cart-empty-state").hidden = !!count;
+  el("cart-drawer-footer").hidden = el("cart-items-list").hidden = !count;
+  bag.render(
+    cart.map((p) => (
+      <li
+        key={p.id}
+        className="flex gap-3 p-3 border border-elegant-gold/50 bg-light-surface rounded-md"
+      >
+        <img
+          className="w-20 h-20 object-cover rounded-sm"
+          src={image(p)}
+          alt={p.alt}
+        />
+        <div className="flex-1">
+          <strong>{p.title}</strong>
+          <p>{money(p.price * p.qty)}</p>
+          <div className="flex items-center gap-3 mt-2">
+            <button
+              className="border w-8 h-8"
+              aria-label="Decrease quantity"
+              onClick={() => change(p, p.qty - 1)}
+            >
+              −
+            </button>
+            {p.qty}
+            <button
+              className="border w-8 h-8"
+              aria-label="Increase quantity"
+              onClick={() => change(p, p.qty + 1)}
+            >
+              +
+            </button>
+            <button
+              aria-label="Remove item"
+              className="text-error ml-auto"
+              onClick={() => change(p, 0)}
+            >
+              <svg className="icon text-xl" aria-hidden="true">
+                <use href="#icon-delete" />
+              </svg>
+            </button>
           </div>
         </div>
-        <label className="search">
-          <span aria-hidden="true">⌕</span>
-          <input
-            id="store-search-input"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search talwars..."
-          />
-        </label>
-        <button id="header-cart-btn" className="cart-button" type="button">
-          Bag <strong>{cartCount}</strong>
-        </button>
-      </header>
-
-      <main>
-        <section className="hero">
-          <p>Royal heritage. Handcrafted detail.</p>
-          <h1>Celebrate a timeless legacy</h1>
-        </section>
-
-        {loading && <p className="message">Loading collection...</p>}
-        {error && <p className="message error">{error}</p>}
-
-        {!loading && !error && (
-          <section id="products" className="product-grid">
-            {visibleProducts.map((product) => (
-              <article key={product.id}>
-                <div className="product-art" aria-label={product.alt}>
-                  <span>RTTH</span>
-                </div>
-                <div className="product-info">
-                  <p>{product.category}</p>
-                  <h2>{product.title}</h2>
-                  <strong>{rupees(product.price)}</strong>
-                  <button
-                    className="quick-view-btn"
-                    type="button"
-                    onClick={() => addToCart(product)}
-                  >
-                    Add to bag
-                  </button>
-                </div>
-              </article>
-            ))}
-          </section>
-        )}
-
-        <section className="cart-panel" aria-label="Shopping bag">
-          <h2>Your bag</h2>
-          {cart.length === 0 ? (
-            <p>Your bag is empty.</p>
-          ) : (
-            <>
-              {cart.map((item) => (
-                <div className="cart-row" key={item.id}>
-                  <span>{item.title}</span>
-                  <div>
-                    <button
-                      type="button"
-                      aria-label="Decrease quantity"
-                      onClick={() => changeQuantity(item.id, -1)}
-                    >
-                      -
-                    </button>
-                    <strong>{item.qty}</strong>
-                    <button
-                      type="button"
-                      aria-label="Increase quantity"
-                      onClick={() => changeQuantity(item.id, 1)}
-                    >
-                      +
-                    </button>
-                  </div>
-                  <strong>{rupees(item.price * item.qty)}</strong>
-                </div>
-              ))}
-              <div className="cart-total">
-                <span>Subtotal</span>
-                <strong id="cart-subtotal">{rupees(cartTotal)}</strong>
-              </div>
-            </>
-          )}
-        </section>
-      </main>
-    </div>
+      </li>
+    )),
   );
 }
-
-createRoot(document.getElementById("root")).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
+function view(p) {
+  preview = p;
+  el("qv-img").src = image(p, true);
+  el("qv-img").alt = p.alt;
+  set("qv-title", p.title);
+  set("qv-price", money(p.price));
+  set("qv-desc", p.description);
+  open("quick-view-modal");
+}
+function like(p) {
+  if (saved.has(p.id)) saved.delete(p.id);
+  else saved.add(p.id);
+  save("rtth-wishlist", [...saved]);
+  toast(saved.has(p.id) ? "Saved to wishlist" : "Removed from wishlist");
+  renderProducts();
+}
+function Product({ p, liked }) {
+  return (
+    <article className="group bg-light-surface border border-elegant-gold/50 border-t-2 border-t-elegant-gold rounded-md overflow-hidden flex flex-col justify-between h-full hover:shadow-md transition-shadow duration-surface-enter">
+      <div className="relative aspect-[16/10] bg-light-surface-container overflow-hidden">
+        <button
+          className="absolute inset-0 w-full h-full"
+          onClick={() => view(p)}
+        >
+          <img
+            src={image(p)}
+            loading="lazy"
+            decoding="async"
+            alt={p.alt}
+            className="w-full h-full object-cover transition-transform duration-image-zoom ease-image-zoom group-hover:scale-105"
+          />
+        </button>
+        <button
+          aria-label={liked ? "Remove from wishlist" : "Save to wishlist"}
+          aria-pressed={liked}
+          onClick={() => like(p)}
+          className="wishlist-toggle absolute top-3 right-3 w-8 h-8 rounded-full bg-light-surface-container-low/95 border border-light-outline-variant flex items-center justify-center text-light-primary hover:text-light-secondary transition-colors"
+        >
+          <svg className="icon text-title-md" aria-hidden="true">
+            <use href="#icon-favorite" />
+          </svg>
+        </button>
+      </div>
+      <div className="p-gutter-md flex flex-col justify-between gap-gutter-md flex-1">
+        <div className="flex flex-col gap-1">
+          <span className="font-label text-label-sm text-light-secondary uppercase">
+            {p.category}
+          </span>
+          <h3 className="font-title text-title-md text-light-primary text-balance">
+            {p.title}
+          </h3>
+          <p className="font-title text-title-md text-light-primary tabular-nums">
+            {money(p.price)}
+          </p>
+          <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
+            {p.summary}
+          </p>
+        </div>
+        <div className="flex items-center gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+          <button
+            onClick={() => view(p)}
+            className="quick-view-btn flex-1 py-2 rounded-sm border border-light-outline-variant text-light-primary font-label text-label-md hover:bg-light-surface-container transition-colors"
+          >
+            Quick View
+          </button>
+          <button
+            onClick={() => add(p)}
+            className="add-to-cart-btn flex-1 py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors"
+          >
+            Add to Cart
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+const collections = all("#collections article");
+function renderProducts() {
+  const terms = search.value
+    .trim()
+    .toLowerCase()
+    .replace(/swords?/g, "talwar")
+    .split(/\s+/);
+  const visible = products.filter((p) => {
+    const index = [
+      p.title,
+      p.category,
+      p.summary,
+      p.description,
+      p.alt,
+      p.img === "DSC08624.JPG" ? "Japanese Katana" : "",
+    ]
+      .join(" ")
+      .toLowerCase();
+    return (
+      terms.every((t) => index.includes(t)) &&
+      (!filter ||
+        (filter === "Wishlist"
+          ? saved.has(p.id)
+          : filter === "Japanese Katana"
+            ? p.img === "DSC08624.JPG"
+            : filter.startsWith(p.category) || p.title.includes(filter)))
+    );
+  });
+  catalog.render(
+    <>
+      {(filter || search.value) && (
+        <div className="mb-5 flex justify-between">
+          <strong>
+            {filter || "Search"} ({visible.length})
+          </strong>
+          <button className="underline" onClick={() => browse("")}>
+            View all products
+          </button>
+        </div>
+      )}
+      {!visible.length && (
+        <p>
+          {filter === "Wishlist"
+            ? "Use the heart on a product to save it here."
+            : "No matching products found."}
+        </p>
+      )}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
+        {visible.map((p) => (
+          <Product key={p.id} p={p} liked={saved.has(p.id)} />
+        ))}
+      </div>
+    </>,
+  );
+}
+function browse(name) {
+  close();
+  menu.hidden = panel.hidden = true;
+  search.value = "";
+  filter = name;
+  renderProducts();
+  el("products").scrollIntoView();
+}
+collections.forEach((card) => {
+  const name = card.querySelector("h3").textContent.trim();
+  card.tabIndex = 0;
+  card.setAttribute("role", "button");
+  card.onclick = () => browse(name);
+  card.onkeydown = (e) => {
+    if (["Enter", " "].includes(e.key)) {
+      e.preventDefault();
+      card.click();
+    }
+  };
+  const link = all("footer a").find((a) => a.textContent.trim() === name);
+  if (link)
+    link.onclick = (e) => {
+      e.preventDefault();
+      browse(name);
+    };
+});
+all('a[href="#products"]').forEach((a) => (a.onclick = () => browse("")));
+click("mobile-menu-btn", () => {
+  panel.hidden = true;
+  menu.hidden = !menu.hidden;
+});
+menu.onclick = () => (menu.hidden = true);
+click("search-toggle-btn", () => {
+  menu.hidden = true;
+  if (!panel.hidden) return el("search-close-btn").click();
+  panel.hidden = false;
+  search.focus();
+});
+search.oninput = () => {
+  filter = "";
+  renderProducts();
+  el("products").scrollIntoView({ behavior: "instant" });
+};
+click("search-close-btn", () => {
+  panel.hidden = true;
+  search.value = "";
+  renderProducts();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    menu.hidden = true;
+    if (!panel.hidden) el("search-close-btn").click();
+  }
+});
+for (const id of [
+  "qv-close",
+  "cart-choice-close",
+  "cart-close-btn",
+  "success-done-btn",
+  "checkout-close-btn",
+  "orders-close",
+])
+  click(id, close);
+for (const id of ["header-cart-btn", "view-bag"])
+  click(id, () => open("cart-drawer"));
+click("qv-add-cart", () => add(preview));
+click("cart-clear-btn", () => {
+  cart = [];
+  save("rtth-cart", []);
+  renderBag();
+});
+click("cart-checkout-btn", () =>
+  checkout(cart, () => el("cart-clear-btn").click()),
 );
+click("show-wishlist", () => browse("Wishlist"));
+all('a[href="#orders"]').forEach(
+  (a) =>
+    (a.onclick = (e) => {
+      e.preventDefault();
+      open("orders");
+    }),
+);
+function Lookup() {
+  const [result, update] = useState(null);
+  async function submit(e) {
+    e.preventDefault();
+    update("Checking your order…");
+    try {
+      const o = await api(
+        "orders/lookup",
+        Object.fromEntries(new FormData(e.target)),
+      );
+      update(
+        <div
+          id="orders-lookup-result"
+          className="bg-light-surface-container p-4 rounded-md"
+        >
+          <strong>
+            {o.id} · {o.status}
+          </strong>
+          {o.items.map((i) => (
+            <p key={i.title}>
+              {i.qty} × {i.title}
+            </p>
+          ))}
+          <p>
+            Total {money(o.total)} · Paid {money(o.paidNow)}
+          </p>
+          <strong>Due on delivery {money(o.codDue)}</strong>
+        </div>,
+      );
+    } catch (e) {
+      update(e.message);
+    }
+  }
+  return (
+    <form id="orders-lookup-form" onSubmit={submit} className="grid gap-3">
+      <input
+        required
+        aria-label="Order ID"
+        placeholder="Order ID"
+        id="orders-lookup-id"
+        name="id"
+      />
+      <input
+        required
+        aria-label="Checkout mobile number"
+        type="tel"
+        pattern="[0-9]{10}"
+        placeholder="Checkout mobile number"
+        id="orders-lookup-phone"
+        name="phone"
+      />
+      <button className="primary">Check order status</button>
+      <div role="status">{result}</div>
+    </form>
+  );
+}
+createRoot(el("lookup")).render(<Lookup />);
+async function load() {
+  el("catalog").setAttribute("aria-busy", "true");
+  try {
+    products = await api("products");
+    cart = read("rtth-cart").flatMap((i) => {
+      const p = products.find((p) => p.id === i?.id);
+      return p && Number.isInteger(i.qty) && i.qty > 0
+        ? [{ ...p, qty: i.qty }]
+        : [];
+    });
+    renderBag();
+    renderProducts();
+  } catch {
+    catalog.render(
+      <button className="primary" onClick={load}>
+        Couldn’t load products. Retry
+      </button>,
+    );
+  } finally {
+    el("catalog").setAttribute("aria-busy", "false");
+  }
+}
+load();
+import store from "./store.json";
+const contact = el("contact").parentElement.querySelectorAll("p");
+for (const [i, key] of ["phone", "email", "address"].entries()) {
+  const value = store[key];
+  if (!value) continue;
+  const node = document.createElement(i === 2 ? "span" : "a");
+  node.textContent = value;
+  if (i < 2) node.href = (i === 0 ? "tel:" : "mailto:") + value;
+  contact[i].replaceChildren(key[0].toUpperCase() + key.slice(1) + ": ", node);
+}
+for (const item of all("footer span[aria-disabled]")) {
+  const href = store.links[item.textContent.trim()];
+  if (!href || !/^(https:\/\/|\/[^/])/.test(href)) continue;
+  const link = document.createElement("a");
+  link.href = href;
+  link.className = item.className;
+  link.textContent = item.textContent;
+  item.replaceWith(link);
+}

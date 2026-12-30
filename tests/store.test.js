@@ -4,15 +4,29 @@ import { readFileSync, readdirSync } from "node:fs";
 import { MongoMemoryServer } from "mongodb-memory-server-core";
 import { MongoClient } from "mongodb";
 import { chromium } from "playwright";
-import express from "express";
+import { serveStorefront } from "../server/static.js";
 import { createApp } from "../server/app.js";
+import { databaseClient } from "../server/database.js";
+
+test("Atlas uses rtth by default and honors explicit database names", async () => {
+  for (const [uri, name] of [
+    ["mongodb+srv://cluster.example.net/?retryWrites=true", "rtth"],
+    ["mongodb+srv://cluster.example.net/custom?retryWrites=true", "custom"],
+    ["mongodb://localhost:27017/test", "test"],
+    ["mongodb://localhost:27017", "rtth"],
+  ]) {
+    const client = databaseClient(uri);
+    assert.equal(client.db().databaseName, name);
+    await client.close();
+  }
+});
 
 test("storefront", async (t) => {
   const local = await MongoMemoryServer.create();
   const client = await new MongoClient(local.getUri()).connect();
   const db = client.db("test");
   const app = await createApp(db, { demo: true });
-  app.use(express.static("client/dist"));
+  serveStorefront(app);
   const server = app.listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
   const url = "http://127.0.0.1:" + server.address().port;
@@ -62,12 +76,60 @@ test("storefront", async (t) => {
       ).json();
       assert.equal(tracked.id, order.id);
       assert.equal(tracked.address, undefined);
+      await db
+        .collection("orders")
+        .updateOne({ id: order.id }, { $set: { demo: false } });
+      assert.equal(
+        (await post({ id: order.id, phone: body.phone }, "/lookup")).status,
+        404,
+      );
     },
   );
   const browser = await chromium.launch({
     channel: process.env.BROWSER_CHANNEL || "chrome",
   });
   t.after(() => browser.close());
+  await t.test(
+    "styled first screen without JavaScript or icon fonts",
+    async () => {
+      const cold = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+      });
+      const response = await fetch(url, {
+        headers: { "Accept-Encoding": "gzip" },
+      });
+      assert.equal(response.headers.get("content-encoding"), "gzip");
+      assert.doesNotMatch(response.headers.get("cache-control"), /immutable/);
+      await response.text();
+      await cold.route("**/*.js", (route) => route.abort());
+      await cold.goto(url);
+      assert.equal(
+        await cold
+          .locator("header")
+          .evaluate((el) => getComputedStyle(el).position),
+        "sticky",
+      );
+      assert.equal(
+        await cold
+          .locator("h1")
+          .evaluate((el) => getComputedStyle(el).fontSize),
+        "32px",
+      );
+      assert.equal(await cold.locator("#header-cart-btn .icon").count(), 1);
+      assert.doesNotMatch(
+        await cold.locator("header").textContent(),
+        /shopping_bag|arrow_forward/,
+      );
+      const hero = cold.locator("main img").first();
+      await hero.evaluate((img) => img.decode());
+      const heroUrl = await hero.evaluate((img) => img.currentSrc);
+      const photo = await fetch(heroUrl);
+      assert.match(photo.headers.get("cache-control"), /immutable/);
+      assert.equal(photo.headers.get("content-type"), "image/webp");
+      assert.ok(Number(photo.headers.get("content-length")) < 100000);
+      await cold.close();
+    },
+  );
   const page = await browser.newPage({ reducedMotion: "reduce" });
   page.setDefaultTimeout(5000);
   page.on("pageerror", console.error);
@@ -81,10 +143,24 @@ test("storefront", async (t) => {
       const css = readdirSync("client/dist/assets").find((f) =>
         f.endsWith(".css"),
       );
+      const products = await (await fetch(url + "/api/products")).json();
+      let priceIndex = 0;
       const source = readFileSync(
         "raj_tilak_talwar_house_royal_darbar_hero.html",
         "utf8",
       )
+        // The reference uses icon ligature names where the site renders SVGs.
+        .replace(
+          /<span class="material-symbols-outlined([^"]*)" aria-hidden="true">\w+<\/span>/g,
+          '<svg class="icon$1" aria-hidden="true"></svg>',
+        )
+        .replace(
+          />₹[0-9,]+<\/p>/g,
+          () =>
+            ">₹" +
+            products[priceIndex++].price.toLocaleString("en-IN") +
+            "</p>",
+        )
         .replace(
           /<script[\s\S]*?<\/script>|<link[^>]*>|<style>[\s\S]*?<\/style>/g,
           "",
@@ -146,6 +222,7 @@ test("storefront", async (t) => {
       await click("#search-close-btn");
       await click(".wishlist-toggle");
       await click(".quick-view-btn");
+      await page.locator("#qv-img").evaluate((img) => img.decode());
       await click("#qv-add-cart");
       await click("#cart-choice-close");
       await page.reload();
@@ -184,6 +261,42 @@ test("storefront", async (t) => {
       await click("#orders-lookup-form button");
       await page.waitForSelector("#orders-lookup-result");
       assert.match(await page.innerText("#orders-lookup-result"), /₹4,750/);
+    },
+  );
+  await t.test(
+    "local photographs, collection filtering and full demo payment",
+    async () => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.reload();
+      await page.waitForSelector("#products article");
+      assert.equal(await page.locator("#products article").count(), 8);
+      // Verify even the off-screen images without forcing eager loading in the app.
+      await page.locator("main img, footer img").evaluateAll((images) =>
+        Promise.all(
+          images.map((img) => {
+            img.loading = "eager";
+            return img.decode();
+          }),
+        ),
+      );
+      await page.locator("#collections article").nth(2).click();
+      await page.waitForSelector("#products article:only-child");
+      assert.match(await page.innerText("#products article"), /Khanda/);
+      await page.click(".add-to-cart-btn");
+      await page.click("#view-bag");
+      await page.click("#cart-checkout-btn");
+      for (const [key, value] of Object.entries({
+        name: "Test",
+        address: "Sample Street",
+        phone: "9876543210",
+        pincode: "302001",
+      }))
+        await page.fill("#chk-" + key, value);
+      await page.click("#checkout-pay-btn");
+      await page.click("#rzp-confirm-btn");
+      await page.waitForSelector("#success-order-id");
+      assert.equal(await page.innerText("#success-cod-due"), "₹0");
+      assert.equal(await page.innerText("#cart-count-badge"), "0");
     },
   );
 });

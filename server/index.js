@@ -1,23 +1,36 @@
-import { MongoClient } from "mongodb";
+import { databaseClient } from "./database.js";
 import { mkdir } from "node:fs/promises";
-import express from "express";
+import { serveStorefront } from "./static.js";
 import { createApp } from "./app.js";
 const dev = process.argv.includes("--dev");
-let uri = process.env.MONGODB_URI,
+const preview = dev && process.argv.includes("--demo");
+let uri = process.env.MONGODB_URI?.trim(),
   local,
   vite;
 if (!uri) {
   if (!dev) throw Error("Set MONGODB_URI for production");
   const { MongoMemoryServer } = await import("mongodb-memory-server-core");
-  await mkdir(".data", { recursive: true });
+  const dbPath = preview ? ".data/demo" : ".data";
+  await mkdir(dbPath, { recursive: true });
   local = await MongoMemoryServer.create({
-    instance: { dbPath: ".data", storageEngine: "wiredTiger" },
+    instance: { dbPath, storageEngine: "wiredTiger" },
   });
   uri = local.getUri("rtth");
 }
-const client = await new MongoClient(uri).connect();
+let client;
+try {
+  client = databaseClient(uri, process.env.MONGODB_DNS_SERVERS);
+  await client.connect();
+} catch (error) {
+  // A configured URI must never silently fall back to a different database.
+  console.error(
+    "MongoDB connection failed. Check MONGODB_URI, DNS and network access.",
+    error.code ?? error.name,
+  );
+  process.exit(1);
+}
 const demo =
-  process.env.DEMO_CHECKOUT === undefined
+  preview || process.env.DEMO_CHECKOUT === undefined
     ? dev
     : process.env.DEMO_CHECKOUT === "true";
 if (!dev && demo)
@@ -32,17 +45,21 @@ const app = await createApp(client.db(), {
     keySecret: process.env.RAZORPAY_KEY_SECRET,
   },
 });
-if (dev) {
+if (dev && !preview) {
   vite = await (
     await import("vite")
   ).createServer({ server: { middlewareMode: true } });
   app.use(vite.middlewares);
-} else app.use(express.static("client/dist"));
-const port = Number(process.env.PORT || 3000);
+} else serveStorefront(app);
+const port = Number(
+  preview ? process.env.DEMO_PORT || 3010 : process.env.PORT || 3000,
+);
 const server = app.listen(port, dev ? "127.0.0.1" : "0.0.0.0", () =>
   console.log(
     "http://127.0.0.1:" + port,
-    demo ? "Demo checkout only" : "Checkout disabled",
+    "MongoDB database",
+    client.db().databaseName,
+    demo ? "Demo checkout only" : "Razorpay checkout",
   ),
 );
 async function stop() {

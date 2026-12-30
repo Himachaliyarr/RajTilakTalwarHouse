@@ -1,5 +1,5 @@
 module.exports = {
-  content: ["./client/**/*.{html,jsx}"],
+  content: ["./client/index.html", "./client/src/**/*.{js,jsx}"],
   plugins: [
     require("@tailwindcss/forms"),
     require("@tailwindcss/container-queries"),

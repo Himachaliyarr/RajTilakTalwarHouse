@@ -24,25 +24,35 @@ export async function createApp(
     })),
   );
   await orders.createIndex({ id: 1 }, { unique: true });
+  await orders.createIndex(
+    { paymentId: 1 },
+    {
+      unique: true,
+      partialFilterExpression: { demo: false, paymentId: { $type: "string" } },
+    },
+  );
   const app = express();
   app.disable("x-powered-by");
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: "cross-origin" },
-      contentSecurityPolicy: dev
-        ? {
-            directives: {
-              "default-src": ["'self'"],
-              "connect-src": [
-                "'self'",
-                "ws://127.0.0.1:*",
-                "http://127.0.0.1:*",
-              ],
-              "script-src": ["'self'", "'unsafe-inline'"],
-              "style-src": ["'self'", "'unsafe-inline'"],
-            },
-          }
-        : undefined,
+      contentSecurityPolicy: {
+        directives: {
+          "script-src": [
+            "'self'",
+            ...(dev ? ["'unsafe-inline'"] : []),
+            "https://checkout.razorpay.com",
+          ],
+          "frame-src": ["'self'", "https://*.razorpay.com"],
+          "connect-src": [
+            "'self'",
+            "https://*.razorpay.com",
+            ...(dev ? ["ws://127.0.0.1:*", "ws://localhost:*"] : []),
+          ],
+          "img-src": ["'self'", "data:", "https://*.razorpay.com"],
+          ...(dev ? { "upgrade-insecure-requests": null } : {}),
+        },
+      },
     }),
   );
   app.set("trust proxy", 1);
@@ -78,20 +88,20 @@ export async function createApp(
       phone = clean(req.body?.phone);
     const order =
       validPhone(phone) && id
-        ? await orders.findOne({ id, phone }, { projection })
+        ? await orders.findOne({ id, phone, demo }, { projection })
         : null;
     if (!order)
-      return res
-        .status(404)
-        .json({
-          error:
-            "No matching order found. Check the order ID and checkout mobile number.",
-        });
+      return res.status(404).json({
+        error:
+          "No matching order found. Check the order ID and checkout mobile number.",
+      });
     res.json(order);
   });
   api.post("/payments/order", async (req, res) => {
     if (demo)
-      return res.status(400).json({ error: "Payment orders are disabled in demo mode." });
+      return res
+        .status(400)
+        .json({ error: "Payment orders are disabled in demo mode." });
     const { items, mode, total } = req.body ?? {};
     if (
       !["full", "advance"].includes(mode) ||
@@ -117,8 +127,11 @@ export async function createApp(
       return sum + product.price * item.qty;
     }, 0);
     if (calculatedTotal !== total)
-      return res.status(409).json({ error: "Prices changed. Refresh your shopping bag." });
-    const amount = mode === "full" ? calculatedTotal : Math.min(calculatedTotal, 250);
+      return res
+        .status(409)
+        .json({ error: "Prices changed. Refresh your shopping bag." });
+    const amount =
+      mode === "full" ? calculatedTotal : Math.min(calculatedTotal, 250);
     try {
       const razorpay = new Razorpay({
         key_id: payment.keyId,
@@ -129,7 +142,11 @@ export async function createApp(
         currency: "INR",
         receipt: randomUUID(),
       });
-      res.json({ keyId: payment.keyId, orderId: order.id, amount: order.amount });
+      res.json({
+        keyId: payment.keyId,
+        orderId: order.id,
+        amount: order.amount,
+      });
     } catch (error) {
       res.status(502).json({ error: "Payment provider unavailable." });
     }
@@ -141,8 +158,10 @@ export async function createApp(
         typeof req.body?.razorpayPaymentId !== "string" ||
         typeof req.body?.razorpaySignature !== "string"
       )
-        return res.status(400).json({ error: "A verified payment is required." });
-    const { items, mode, method, requestId } = req.body ?? {};
+        return res
+          .status(400)
+          .json({ error: "A verified payment is required." });
+    let { items, mode, method, requestId } = req.body ?? {};
     const [name, phone, address, pincode] = [
       "name",
       "phone",
@@ -195,9 +214,7 @@ export async function createApp(
         .json({ error: "Prices changed. Refresh your shopping bag." });
     if (!demo) {
       const expectedSignature = createHmac("sha256", payment.keySecret)
-        .update(
-          req.body.razorpayOrderId + "|" + req.body.razorpayPaymentId,
-        )
+        .update(req.body.razorpayOrderId + "|" + req.body.razorpayPaymentId)
         .digest("hex");
       if (expectedSignature !== req.body.razorpaySignature)
         return res.status(400).json({ error: "Payment verification failed." });
@@ -209,12 +226,21 @@ export async function createApp(
         const paymentRecord = await razorpay.payments.fetch(
           req.body.razorpayPaymentId,
         );
+        method =
+          {
+            upi: "UPI / QR",
+            card: "Card",
+            netbanking: "Netbanking",
+            wallet: "Wallet",
+          }[paymentRecord.method] || paymentRecord.method;
         if (
           paymentRecord.order_id !== req.body.razorpayOrderId ||
           paymentRecord.status !== "captured" ||
           paymentRecord.amount !== paidNow * 100
         )
-          return res.status(400).json({ error: "Payment verification failed." });
+          return res
+            .status(400)
+            .json({ error: "Payment verification failed." });
       } catch (error) {
         return res.status(502).json({ error: "Payment provider unavailable." });
       }
@@ -245,6 +271,7 @@ export async function createApp(
       { upsert: true, returnDocument: "after" },
     );
     if (
+      saved.demo !== demo ||
       saved.phone !== phone ||
       saved.total !== total ||
       saved.paymentMode !== mode ||
