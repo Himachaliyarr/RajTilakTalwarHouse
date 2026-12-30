@@ -163,6 +163,7 @@ test("admin products, stock, order access and persistence", async (t) => {
   await page.getByRole("button", { name: "Delete Admin sample" }).click();
   await dialog.locator(".remove").click();
   await page
+    .locator("tbody")
     .getByText("Admin sample", { exact: true })
     .waitFor({ state: "hidden" });
   assert.equal(await entry(), undefined);

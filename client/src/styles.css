@@ -85,9 +85,109 @@
 }
 .hero-banner {
   display: flex;
-  align-items: center;
+  isolation: isolate;
+  background: linear-gradient(#031120, #01060e);
   min-height: calc(100vh - 113px);
   min-height: calc(100svh - 113px);
+}
+.hero-content {
+  display: flex;
+  flex-direction: column;
+  max-width: max(1280px, calc(10vw + 1152px));
+  padding-block: clamp(32px, 5vh, 64px);
+}
+.hero-copy {
+  margin-block: auto;
+  width: min(41vw, 520px);
+}
+.hero-stats {
+  margin-top: 36px;
+}
+/* The sword spans the right 52% of the photograph. Keep the full width
+   intact even on tall screens and blend only the outer edges. */
+.hero-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.hero-photo img {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 100%;
+  max-width: none;
+  height: auto;
+  mask-image: linear-gradient(transparent, black 14% 68%, transparent 97%);
+}
+@media (min-width: 1024px) and (max-width: 1210px) {
+  .hero-copy h1 {
+    font-size: 4.45vw;
+    line-height: 1.14;
+  }
+}
+@media (max-width: 1023px) {
+  .hero-content {
+    padding-block: clamp(16px, 2.4svh, 32px);
+    justify-content: space-evenly;
+  }
+  .hero-copy,
+  .hero-stats {
+    margin: 0 auto;
+    width: min(100%, 580px);
+  }
+  .hero-copy {
+    gap: 12px;
+  }
+  .hero-copy p {
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+  .hero-copy > div {
+    gap: 16px;
+    padding-top: 4px;
+  }
+  .hero-photo {
+    position: relative;
+    margin-inline: -16px;
+    height: min(56vw, 460px);
+    overflow: hidden;
+    mask-image: linear-gradient(transparent, black 21% 73%, transparent);
+  }
+  .hero-photo img {
+    width: 174%;
+    transform: translateY(-42%);
+    mask-image: none;
+  }
+  .hero-stats {
+    padding-top: 16px;
+  }
+  .hero-stats > div {
+    gap: 12px;
+  }
+}
+@media (max-width: 639px) {
+  .hero-stats svg {
+    width: 30px;
+    height: 30px;
+  }
+  .hero-stats .text-body-sm {
+    font-size: 13px;
+    line-height: 17px;
+  }
+  .hero-stats p {
+    margin-top: 12px;
+  }
+}
+@media (max-width: 374px) {
+  .hero-copy a:first-child {
+    padding-inline: 12px;
+  }
+  .hero-copy h1 {
+    font-size: 1.75rem;
+    line-height: 1.2;
+  }
 }
 @media (max-width: 639px) {
   .announcement-maroon > div {
@@ -254,11 +354,6 @@ button:disabled {
   }
   header > div:first-child > div > * {
     width: 34px;
-  }
-}
-@media (max-width: 1023px) {
-  .pt-section-md {
-    padding-top: 40px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

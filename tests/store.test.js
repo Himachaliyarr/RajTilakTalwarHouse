@@ -136,20 +136,43 @@ test("storefront", async (t) => {
 
   await page.goto(url);
   await page.waitForSelector("#products article");
-  await t.test("hero fills the first screen on desktop and mobile", async () => {
-    for (const width of [1440, 390]) {
-      await page.setViewportSize({ width, height: 900 });
-      await page.evaluate(() => document.fonts.ready);
-      const hero = await page
-        .locator("#top > section")
-        .first()
-        .boundingBox();
-      assert.ok(
-        Math.abs(hero.y + hero.height - 900) < 2,
-        "hero fills the first screen at " + width,
-      );
-    }
-  });
+  await t.test(
+    "hero fills the first screen on desktop and mobile",
+    async () => {
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.evaluate(() => document.fonts.ready);
+        const hero = await page.locator("#top > section").first().boundingBox();
+        assert.ok(
+          Math.abs(hero.y + hero.height - 900) < 2,
+          "hero fills the first screen at " + width,
+        );
+      }
+    },
+  );
+  await t.test(
+    "the talwar and stand fit between the text and stats",
+    async () => {
+      for (const width of [320, 390, 768, 1024, 1440, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        const photo = page.locator(".hero-photo img");
+        await photo.evaluate((img) => img.decode());
+        const image = await photo.boundingBox();
+        const frame = await page.locator(".hero-photo").boundingBox();
+        const text = await page.locator(".hero-copy").boundingBox();
+        const stats = await page.locator(".hero-stats").boundingBox();
+        // Subject bounds in the supplied 1600 × 900 photograph, including the stand.
+        const left = image.x + (image.width * 730) / 1600;
+        const right = image.x + (image.width * 1557) / 1600;
+        const top = image.y + (image.height * 234) / 900;
+        const bottom = image.y + (image.height * 480) / 900;
+        assert.ok(left >= 0 && right <= width, "uncropped ends at " + width);
+        assert.ok(top >= frame.y && bottom <= frame.y + frame.height);
+        assert.ok(text.x + text.width <= left || text.y + text.height <= top);
+        assert.ok(bottom <= stats.y);
+      }
+    },
+  );
   await t.test(
     "original text and section geometry at desktop and mobile sizes",
     async () => {
@@ -159,10 +182,7 @@ test("storefront", async (t) => {
       );
       const products = await (await fetch(url + "/api/products")).json();
       let priceIndex = 0;
-      const source = readFileSync(
-        "raj_tilak_talwar_house_royal_darbar_hero.html",
-        "utf8",
-      )
+      const source = readFileSync("tests/fixtures/storefront.html", "utf8")
         // The reference uses icon ligature names where the site renders SVGs.
         .replace(
           /<span class="material-symbols-outlined([^"]*)" aria-hidden="true">\w+<\/span>/g,
@@ -219,7 +239,9 @@ test("storefront", async (t) => {
         a.forEach((section, i) => {
           assert.equal(section[0], b[i][0], "section text " + i);
           assert.equal(section[2], b[i][2], "section width " + i);
-          if (i !== 0)
+          // The new full-screen hero replaces the reference's content-height banner.
+          if (i === 2) assert.equal(section[1], 900 - a[0][1] - a[1][1]);
+          else if (i !== 0)
             assert.equal(section[1], b[i][1], "section height " + i);
         });
       }

@@ -39,4 +39,5 @@ for (const source of readdirSync(cwd).filter((name) =>
   encode(source, id + "-large.webp", 1280, 87);
 }
 encode("DSC08594.JPG", "hero.webp", 1920, 85);
+encode("darbar.jpg", "darbar.webp", 1600, 90);
 encode("bg0.jpg", "bg0.webp", 1376, 80);

@@ -1,0 +1,690 @@
+<!doctype html><html lang="en"><head><meta charset="UTF-8"></head>
+<!-- Royal Darbar reference for text and layout tests, without scripts or image assets. -->
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col">
+    <div class="announcement-maroon">
+      <div class="max-w-7xl mx-auto px-gutter-md lg:px-page-margin py-2 flex flex-wrap items-center justify-center gap-gutter-md text-label-md font-label">
+        <span>Proudly Made in India</span>
+        <span class="opacity-60" aria-hidden="true">|</span>
+        <span>10 Years of Manufacturing Experience</span>
+      </div>
+    </div>
+    <header class="sticky top-0 z-40 darbar-navy border-b border-elegant-gold/25">
+      <div class="max-w-7xl mx-auto px-gutter-md lg:px-page-margin h-20 flex items-center justify-between gap-gutter-lg">
+        <button id="mobile-menu-btn" type="button" aria-label="Open navigation menu" class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-sm text-on-deep-navy-blue hover:bg-light-primary-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">menu</span>
+        </button>
+        <a href="#top" class="flex items-center gap-gutter-sm group">
+          <svg width="36" height="36" viewBox="0 0 40 40" fill="none" aria-hidden="true" class="text-elegant-gold shrink-0">RT</svg>
+          <div class="flex flex-col">
+            <span class="font-headline text-title-lg text-elegant-gold tracking-wider uppercase leading-none">Raj Tilak</span>
+            <span class="font-label text-label-sm text-elegant-gold/85 tracking-widest uppercase mt-1">Talwar House</span>
+          </div>
+        </a>
+        <nav aria-label="Main navigation" class="hidden lg:flex items-center gap-gutter-lg">
+          <a href="#top" class="font-label text-label-lg text-royal-saffron border-b border-royal-saffron pb-1 transition-colors duration-state-change">Home</a>
+          <a href="#collections" class="font-label text-label-lg text-on-deep-navy-blue hover:text-royal-saffron transition-colors duration-state-change">Our Collections</a>
+          <a href="#about" class="font-label text-label-lg text-on-deep-navy-blue hover:text-royal-saffron transition-colors duration-state-change">About Us</a>
+          <a href="#business" class="font-label text-label-lg text-on-deep-navy-blue hover:text-royal-saffron transition-colors duration-state-change">Business Enquiries</a>
+          <a href="#faq" class="font-label text-label-lg text-on-deep-navy-blue hover:text-royal-saffron transition-colors duration-state-change">Contact Us</a>
+        </nav>
+        <div class="flex items-center gap-gutter-xs sm:gap-gutter-sm">
+          <button id="search-toggle-btn" type="button" aria-label="Search" class="inline-flex items-center justify-center w-10 h-10 rounded-full text-on-deep-navy-blue hover:bg-light-primary-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">search</span>
+          </button>
+          <a href="#account" aria-label="My Account" class="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-full text-on-deep-navy-blue hover:bg-light-primary-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">person</span>
+          </a>
+          <button id="header-cart-btn" type="button" aria-label="Shopping Cart" class="relative inline-flex items-center justify-center w-10 h-10 rounded-full text-on-deep-navy-blue hover:bg-light-primary-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">shopping_bag</span>
+            <span id="cart-count-badge" class="absolute top-1 right-1 inline-flex items-center justify-center min-w-4 h-4 px-1 rounded-full bg-royal-saffron text-on-royal-saffron font-label text-label-sm tabular-nums">0</span>
+          </button>
+        </div>
+      </div>
+      <div id="search-bar-panel" hidden class="border-t border-elegant-gold/25 bg-light-surface-container-low text-light-on-surface">
+        <div class="max-w-3xl mx-auto px-gutter-md py-gutter-md flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-light-on-surface-variant text-title-lg" aria-hidden="true">search</span>
+          <input type="search" placeholder="Search Maratha Talwar, Shivaji Maharaj Talwar, Khanda Talwar, Japanese Katana..." aria-label="Search store" class="w-full border-0 bg-transparent text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:ring-0">
+          <button id="search-close-btn" type="button" aria-label="Close search" class="p-2 text-light-on-surface-variant hover:text-light-primary">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+          </button>
+        </div>
+      </div>
+      <div id="mobile-menu-panel" hidden class="lg:hidden border-t border-elegant-gold/25 bg-light-surface-container-low text-light-on-surface px-gutter-md py-gutter-lg">
+        <nav aria-label="Mobile navigation" class="flex flex-col gap-gutter-md">
+          <a href="#top" class="font-title text-title-md text-light-primary">Home</a>
+          <a href="#collections" class="font-title text-title-md text-light-on-surface">Our Collections</a>
+          <a href="#about" class="font-title text-title-md text-light-on-surface">About Us</a>
+          <a href="#business" class="font-title text-title-md text-light-on-surface">Business Enquiries</a>
+          <a href="#faq" class="font-title text-title-md text-light-on-surface">Contact Us</a>
+        </nav>
+      </div>
+    </header>
+    <main id="top" class="flex-1">
+      <section class="relative darbar-navy overflow-hidden border-b border-elegant-gold/30">
+        <img alt="Traditional Indian decorative Maratha Talwar crafted by Raj Tilak Talwar House" class="absolute inset-0 w-full h-full object-cover object-center">
+        <div class="absolute inset-0 bg-gradient-to-r from-deep-navy-blue via-deep-navy-blue/85 to-deep-navy-blue/25"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-deep-navy-blue/95 via-transparent to-transparent"></div>
+        <div class="relative z-10 max-w-7xl mx-auto w-full px-gutter-md lg:px-page-margin pt-section-md lg:pt-section-lg pb-gutter-xl">
+          <div class="max-w-xl animate-fade-up flex flex-col gap-gutter-md">
+            <h1 class="font-display text-display-lg-mobile lg:text-display-lg text-on-deep-navy-blue text-balance">
+              From Indian Heritage to Japanese Artistry.
+            </h1>
+            <p class="font-body text-body-lg text-light-on-primary-container max-w-lg text-pretty">
+              Discover traditional Indian talwars and Japanese-inspired katana designs, crafted in-house with generations of metalworking expertise and attention to detail.
+            </p>
+            <div class="flex flex-wrap items-center gap-gutter-lg pt-gutter-sm">
+              <a href="#collections" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3.5 rounded-sm darbar-btn-gold font-label text-label-lg transition-colors duration-state-change ease-state-change">
+                <span>Explore Our Collections</span>
+              </a>
+              <a href="#about" class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-on-deep-navy-blue hover:text-royal-saffron transition-colors duration-state-change ease-state-change">
+                <span>Our Craft</span>
+                <span class="material-symbols-outlined text-title-md text-royal-saffron" aria-hidden="true">arrow_forward</span>
+              </a>
+            </div>
+          </div>
+          <div class="mt-section-md pt-gutter-lg border-t border-elegant-gold/25 max-w-4xl">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-gutter-lg lg:divide-x lg:divide-elegant-gold/30">
+              <div class="flex items-start gap-gutter-sm">
+                <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true" class="shrink-0 mt-0.5"></svg>
+                <div class="flex flex-col">
+                  <span class="font-display text-headline-lg-mobile lg:text-headline-lg text-on-deep-navy-blue tabular-nums leading-none">10</span>
+                  <span class="font-body text-body-sm text-light-on-primary-container mt-1">Years of Manufacturing Experience</span>
+                </div>
+              </div>
+              <div class="flex items-start gap-gutter-sm lg:pl-gutter-lg">
+                <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true" class="shrink-0 mt-0.5"></svg>
+                <div class="flex flex-col">
+                  <span class="font-display text-headline-lg-mobile lg:text-headline-lg text-on-deep-navy-blue tabular-nums leading-none">3</span>
+                  <span class="font-body text-body-sm text-light-on-primary-container mt-1">Generations of Craftsmanship</span>
+                </div>
+              </div>
+              <div class="flex items-start gap-gutter-sm lg:pl-gutter-lg">
+                <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true" class="shrink-0 mt-0.5"></svg>
+                <div class="flex flex-col">
+                  <span class="font-display text-headline-lg-mobile lg:text-headline-lg text-on-deep-navy-blue tabular-nums leading-none whitespace-nowrap">25–30*</span>
+                  <span class="font-body text-body-sm text-light-on-primary-container mt-1">Years of Expected Durability</span>
+                </div>
+              </div>
+              <div class="flex items-start gap-gutter-sm lg:pl-gutter-lg">
+                <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true" class="shrink-0 mt-0.5"></svg>
+                <div class="flex flex-col">
+                  <span class="font-display text-headline-lg-mobile lg:text-headline-lg text-on-deep-navy-blue tabular-nums leading-none">4</span>
+                  <span class="font-body text-body-sm text-light-on-primary-container mt-1">Distinct Collections</span>
+                </div>
+              </div>
+            </div>
+            <p class="font-body text-body-sm text-light-on-primary-container/85 mt-gutter-md">
+              *Expected durability depends on proper care, storage and maintenance.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section id="collections" class="py-section-sm lg:py-section-lg bg-light-surface">
+        <div class="max-w-7xl mx-auto px-gutter-md lg:px-page-margin">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md mb-gutter-xl">
+            <div>
+              <div class="flex items-center gap-gutter-sm mb-gutter-xs">
+                <svg width="28" height="14" viewBox="0 0 28 14" fill="none" aria-hidden="true" class="text-elegant-gold shrink-0"></svg>
+                <span class="font-label text-label-md text-light-secondary uppercase tracking-wider">Our Collections</span>
+              </div>
+              <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-light-primary">Explore Our Signature Collections</h2>
+            </div>
+            <p class="font-body text-body-md text-light-on-surface-variant max-w-md text-pretty">
+              Distinctive designs inspired by Indian heritage and Japanese artistry.
+            </p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
+            <article class="group bg-light-surface-container-low border border-elegant-gold/60 border-t-2 border-t-royal-saffron rounded-md overflow-hidden flex flex-col justify-between h-full hover:shadow-md transition-shadow duration-surface-enter">
+              <div class="relative aspect-[16/10] bg-light-surface overflow-hidden">
+                <img alt="Maratha Talwar" class="w-full h-full object-cover transition-transform duration-image-zoom ease-image-zoom group-hover:scale-105">
+                <svg viewBox="0 0 320 36" fill="none" preserveAspectRatio="none" aria-hidden="true" class="pointer-events-none absolute top-0 inset-x-0 w-full h-7 text-elegant-gold"></svg>
+              </div>
+              <div class="p-gutter-lg flex flex-col gap-gutter-sm flex-1">
+                <h3 class="font-headline text-headline-sm text-light-primary text-balance">Maratha Talwar</h3>
+                <p class="font-body text-body-md text-light-on-surface-variant text-pretty">
+                  Traditional Maratha-inspired designs featuring intricate artwork, ornate handles and decorative finishes.
+                </p>
+              </div>
+            </article>
+            <article class="group bg-light-surface-container-low border border-elegant-gold/60 border-t-2 border-t-royal-saffron rounded-md overflow-hidden flex flex-col justify-between h-full hover:shadow-md transition-shadow duration-surface-enter">
+              <div class="relative aspect-[16/10] bg-light-surface overflow-hidden">
+                <img alt="Chhatrapati Shivaji Maharaj Talwar" class="w-full h-full object-cover transition-transform duration-image-zoom ease-image-zoom group-hover:scale-105">
+                <svg viewBox="0 0 320 36" fill="none" preserveAspectRatio="none" aria-hidden="true" class="pointer-events-none absolute top-0 inset-x-0 w-full h-7 text-elegant-gold"></svg>
+              </div>
+              <div class="p-gutter-lg flex flex-col gap-gutter-sm flex-1">
+                <h3 class="font-headline text-headline-sm text-light-primary text-balance">Chhatrapati Shivaji Maharaj Talwar</h3>
+                <p class="font-body text-body-md text-light-on-surface-variant text-pretty">
+                  Inspired by the cultural legacy of Chhatrapati Shivaji Maharaj, featuring traditional artwork and refined detailing.
+                </p>
+              </div>
+            </article>
+            <article class="group bg-light-surface-container-low border border-elegant-gold/60 border-t-2 border-t-royal-saffron rounded-md overflow-hidden flex flex-col justify-between h-full hover:shadow-md transition-shadow duration-surface-enter">
+              <div class="relative aspect-[16/10] bg-light-surface overflow-hidden">
+                <img alt="Khanda Talwar" class="w-full h-full object-cover transition-transform duration-image-zoom ease-image-zoom group-hover:scale-105">
+                <svg viewBox="0 0 320 36" fill="none" preserveAspectRatio="none" aria-hidden="true" class="pointer-events-none absolute top-0 inset-x-0 w-full h-7 text-elegant-gold"></svg>
+              </div>
+              <div class="p-gutter-lg flex flex-col gap-gutter-sm flex-1">
+                <h3 class="font-headline text-headline-sm text-light-primary text-balance">Khanda Talwar</h3>
+                <p class="font-body text-body-md text-light-on-surface-variant text-pretty">
+                  A classic Indian design recognised for its distinctive form and traditional decorative craftsmanship.
+                </p>
+              </div>
+            </article>
+            <article class="group bg-light-surface-container-low border border-elegant-gold/60 border-t-2 border-t-royal-saffron rounded-md overflow-hidden flex flex-col justify-between h-full hover:shadow-md transition-shadow duration-surface-enter">
+              <div class="relative aspect-[16/10] bg-light-surface overflow-hidden">
+                <img alt="Japanese Katana" class="w-full h-full object-cover transition-transform duration-image-zoom ease-image-zoom group-hover:scale-105">
+                <svg viewBox="0 0 320 36" fill="none" preserveAspectRatio="none" aria-hidden="true" class="pointer-events-none absolute top-0 inset-x-0 w-full h-7 text-elegant-gold"></svg>
+              </div>
+              <div class="p-gutter-lg flex flex-col gap-gutter-sm flex-1">
+                <h3 class="font-headline text-headline-sm text-light-primary text-balance">Japanese Katana</h3>
+                <p class="font-body text-body-md text-light-on-surface-variant text-pretty">
+                  Japanese-inspired curved forms and refined detailing that reflect the elegance of traditional Japanese artistry.
+                </p>
+              </div>
+            </article>
+          </div>
+          <div class="mt-gutter-xl flex justify-center">
+            <a href="#products" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-3.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container transition-colors duration-state-change">
+              <span>View All Collections</span>
+            </a>
+          </div>
+        </div>
+      </section>
+      <section id="products" class="py-section-sm lg:py-section-lg bg-light-surface-container-low rajasthani-jaali-bg border-t border-elegant-gold/40">
+        <div class="max-w-7xl mx-auto px-gutter-md lg:px-page-margin">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md mb-gutter-xl">
+            <div>
+              <span class="font-label text-label-md text-light-secondary uppercase tracking-wider">Signature Pieces</span>
+              <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-light-primary mt-gutter-xs">Our Decorative Talwar Range</h2>
+            </div>
+            <p class="font-body text-body-md text-light-on-surface-variant max-w-md text-pretty">
+              Handcrafted in-house in India for ornamental display, heritage gifting, and ceremonial decor.
+            </p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
+            <article class="group bg-light-surface border border-elegant-gold/50 border-t-2 border-t-elegant-gold rounded-md overflow-hidden flex flex-col justify-between h-full hover:shadow-md transition-shadow duration-surface-enter">
+              <div class="relative aspect-[16/10] bg-light-surface-container overflow-hidden">
+                <img alt="Chhatrapati Shivaji Maharaj Hand-Painted Talwar" class="w-full h-full object-cover transition-transform duration-image-zoom ease-image-zoom group-hover:scale-105">
+                <button type="button" aria-label="Save to wishlist" class="wishlist-toggle absolute top-3 right-3 w-8 h-8 rounded-full bg-light-surface-container-low/95 border border-light-outline-variant flex items-center justify-center text-light-primary hover:text-light-secondary transition-colors">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">favorite</span>
+                </button>
+              </div>
+              <div class="p-gutter-md flex flex-col justify-between gap-gutter-md flex-1">
+                <div class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm text-light-secondary uppercase">Chhatrapati Shivaji Maharaj</span>
+                  <h3 class="font-title text-title-md text-light-primary text-balance">Hand-Painted Heritage Talwar</h3>
+                  <p class="font-title text-title-md text-light-primary tabular-nums">₹4,299</p>
+                  <p class="font-body text-body-sm text-light-on-surface-variant text-pretty">Ornate hand-painted portrait scabbard with engraved brass hilt and crimson tassel.</p>
+                </div>
+                <div class="flex items-center gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+                  <button type="button" class="quick-view-btn flex-1 py-2 rounded-sm border border-light-outline-variant text-light-primary font-label text-label-md hover:bg-light-surface-container transition-colors">
+                    Quick View
+                  </button>
+                  <button type="button" class="add-to-cart-btn flex-1 py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors">
+                    Add to Cart
+                  </button>
+                </div>
+              </div>
+            </article>
+            <article class="group bg-light-surface border border-elegant-gold/50 border-t-2 border-t-elegant-gold rounded-md overflow-hidden flex flex-col justify-between h-full hover:shadow-md transition-shadow duration-surface-enter">
+              <div class="relative aspect-[16/10] bg-light-surface-container overflow-hidden">
+                <img alt="Royal Maroon and Gold Lattice Maratha Talwar" class="w-full h-full object-cover transition-transform duration-image-zoom ease-image-zoom group-hover:scale-105">
+                <button type="button" aria-label="Save to wishlist" class="wishlist-toggle absolute top-3 right-3 w-8 h-8 rounded-full bg-light-surface-container-low/95 border border-light-outline-variant flex items-center justify-center text-light-primary hover:text-light-secondary transition-colors">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">favorite</span>
+                </button>
+              </div>
+              <div class="p-gutter-md flex flex-col justify-between gap-gutter-md flex-1">
+                <div class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm text-light-secondary uppercase">Maratha Talwar</span>
+                  <h3 class="font-title text-title-md text-light-primary text-balance">Royal Maroon &amp; Gold Lattice Talwar</h3>
+                  <p class="font-title text-title-md text-light-primary tabular-nums">₹3,899</p>
+                  <p class="font-body text-body-sm text-light-on-surface-variant text-pretty">Maroon velvet scabbard with gold-and-silver diamond latticework and brass stand.</p>
+                </div>
+                <div class="flex items-center gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+                  <button type="button" class="quick-view-btn flex-1 py-2 rounded-sm border border-light-outline-variant text-light-primary font-label text-label-md hover:bg-light-surface-container transition-colors">
+                    Quick View
+                  </button>
+                  <button type="button" class="add-to-cart-btn flex-1 py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors">
+                    Add to Cart
+                  </button>
+                </div>
+              </div>
+            </article>
+            <article class="group bg-light-surface border border-elegant-gold/50 border-t-2 border-t-elegant-gold rounded-md overflow-hidden flex flex-col justify-between h-full hover:shadow-md transition-shadow duration-surface-enter">
+              <div class="relative aspect-[16/10] bg-light-surface-container overflow-hidden">
+                <img alt="Imperial Maroon Velvet Khanda Talwar" class="w-full h-full object-cover transition-transform duration-image-zoom ease-image-zoom group-hover:scale-105">
+                <button type="button" aria-label="Save to wishlist" class="wishlist-toggle absolute top-3 right-3 w-8 h-8 rounded-full bg-light-surface-container-low/95 border border-light-outline-variant flex items-center justify-center text-light-primary hover:text-light-secondary transition-colors">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">favorite</span>
+                </button>
+              </div>
+              <div class="p-gutter-md flex flex-col justify-between gap-gutter-md flex-1">
+                <div class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm text-light-secondary uppercase">Khanda Talwar</span>
+                  <h3 class="font-title text-title-md text-light-primary text-balance">Imperial Maroon Khanda Talwar</h3>
+                  <p class="font-title text-title-md text-light-primary tabular-nums">₹3,499</p>
+                  <p class="font-body text-body-sm text-light-on-surface-variant text-pretty">Straight ceremonial Khanda profile in deep maroon velvet with engraved brass mounts.</p>
+                </div>
+                <div class="flex items-center gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+                  <button type="button" class="quick-view-btn flex-1 py-2 rounded-sm border border-light-outline-variant text-light-primary font-label text-label-md hover:bg-light-surface-container transition-colors">
+                    Quick View
+                  </button>
+                  <button type="button" class="add-to-cart-btn flex-1 py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors">
+                    Add to Cart
+                  </button>
+                </div>
+              </div>
+            </article>
+            <article class="group bg-light-surface border border-elegant-gold/50 border-t-2 border-t-elegant-gold rounded-md overflow-hidden flex flex-col justify-between h-full hover:shadow-md transition-shadow duration-surface-enter">
+              <div class="relative aspect-[16/10] bg-light-surface-container overflow-hidden">
+                <img alt="Emerald Velvet and Brass Maratha Talwar" class="w-full h-full object-cover transition-transform duration-image-zoom ease-image-zoom group-hover:scale-105">
+                <button type="button" aria-label="Save to wishlist" class="wishlist-toggle absolute top-3 right-3 w-8 h-8 rounded-full bg-light-surface-container-low/95 border border-light-outline-variant flex items-center justify-center text-light-primary hover:text-light-secondary transition-colors">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">favorite</span>
+                </button>
+              </div>
+              <div class="p-gutter-md flex flex-col justify-between gap-gutter-md flex-1">
+                <div class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm text-light-secondary uppercase">Maratha Talwar</span>
+                  <h3 class="font-title text-title-md text-light-primary text-balance">Emerald Velvet &amp; Brass Talwar</h3>
+                  <p class="font-title text-title-md text-light-primary tabular-nums">₹3,699</p>
+                  <p class="font-body text-body-sm text-light-on-surface-variant text-pretty">Forest-green velvet scabbard with gold piping, carved brass fittings, and stand.</p>
+                </div>
+                <div class="flex items-center gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+                  <button type="button" class="quick-view-btn flex-1 py-2 rounded-sm border border-light-outline-variant text-light-primary font-label text-label-md hover:bg-light-surface-container transition-colors">
+                    Quick View
+                  </button>
+                  <button type="button" class="add-to-cart-btn flex-1 py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors">
+                    Add to Cart
+                  </button>
+                </div>
+              </div>
+            </article>
+            <article class="group bg-light-surface border border-elegant-gold/50 border-t-2 border-t-elegant-gold rounded-md overflow-hidden flex flex-col justify-between h-full hover:shadow-md transition-shadow duration-surface-enter">
+              <div class="relative aspect-[16/10] bg-light-surface-container overflow-hidden">
+                <img alt="Obsidian Velvet and Gold Piped Talwar" class="w-full h-full object-cover transition-transform duration-image-zoom ease-image-zoom group-hover:scale-105">
+                <button type="button" aria-label="Save to wishlist" class="wishlist-toggle absolute top-3 right-3 w-8 h-8 rounded-full bg-light-surface-container-low/95 border border-light-outline-variant flex items-center justify-center text-light-primary hover:text-light-secondary transition-colors">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">favorite</span>
+                </button>
+              </div>
+              <div class="p-gutter-md flex flex-col justify-between gap-gutter-md flex-1">
+                <div class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm text-light-secondary uppercase">Maratha Talwar</span>
+                  <h3 class="font-title text-title-md text-light-primary text-balance">Obsidian Velvet &amp; Gold Piped Talwar</h3>
+                  <p class="font-title text-title-md text-light-primary tabular-nums">₹3,299</p>
+                  <p class="font-body text-body-sm text-light-on-surface-variant text-pretty">Jet-black velvet scabbard accented with gold trim, crimson tassel, and brass hilt.</p>
+                </div>
+                <div class="flex items-center gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+                  <button type="button" class="quick-view-btn flex-1 py-2 rounded-sm border border-light-outline-variant text-light-primary font-label text-label-md hover:bg-light-surface-container transition-colors">
+                    Quick View
+                  </button>
+                  <button type="button" class="add-to-cart-btn flex-1 py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors">
+                    Add to Cart
+                  </button>
+                </div>
+              </div>
+            </article>
+            <article class="group bg-light-surface border border-elegant-gold/50 border-t-2 border-t-elegant-gold rounded-md overflow-hidden flex flex-col justify-between h-full hover:shadow-md transition-shadow duration-surface-enter">
+              <div class="relative aspect-[16/10] bg-light-surface-container overflow-hidden">
+                <img alt="Classic Black and Crimson Braided Talwar" class="w-full h-full object-cover transition-transform duration-image-zoom ease-image-zoom group-hover:scale-105">
+                <button type="button" aria-label="Save to wishlist" class="wishlist-toggle absolute top-3 right-3 w-8 h-8 rounded-full bg-light-surface-container-low/95 border border-light-outline-variant flex items-center justify-center text-light-primary hover:text-light-secondary transition-colors">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">favorite</span>
+                </button>
+              </div>
+              <div class="p-gutter-md flex flex-col justify-between gap-gutter-md flex-1">
+                <div class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm text-light-secondary uppercase">Signature Series</span>
+                  <h3 class="font-title text-title-md text-light-primary text-balance">Black &amp; Crimson Braided Talwar</h3>
+                  <p class="font-title text-title-md text-light-primary tabular-nums">₹2,999</p>
+                  <p class="font-body text-body-sm text-light-on-surface-variant text-pretty">Sleek black velvet scabbard with dual gold-and-red braided trim and brass guard.</p>
+                </div>
+                <div class="flex items-center gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+                  <button type="button" class="quick-view-btn flex-1 py-2 rounded-sm border border-light-outline-variant text-light-primary font-label text-label-md hover:bg-light-surface-container transition-colors">
+                    Quick View
+                  </button>
+                  <button type="button" class="add-to-cart-btn flex-1 py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors">
+                    Add to Cart
+                  </button>
+                </div>
+              </div>
+            </article>
+            <article class="group bg-light-surface border border-elegant-gold/50 border-t-2 border-t-elegant-gold rounded-md overflow-hidden flex flex-col justify-between h-full hover:shadow-md transition-shadow duration-surface-enter">
+              <div class="relative aspect-[16/10] bg-light-surface-container overflow-hidden">
+                <img alt="Heritage Tan Leather and Engraved Brass Talwar" class="w-full h-full object-cover transition-transform duration-image-zoom ease-image-zoom group-hover:scale-105">
+                <button type="button" aria-label="Save to wishlist" class="wishlist-toggle absolute top-3 right-3 w-8 h-8 rounded-full bg-light-surface-container-low/95 border border-light-outline-variant flex items-center justify-center text-light-primary hover:text-light-secondary transition-colors">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">favorite</span>
+                </button>
+              </div>
+              <div class="p-gutter-md flex flex-col justify-between gap-gutter-md flex-1">
+                <div class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm text-light-secondary uppercase">Maratha Talwar</span>
+                  <h3 class="font-title text-title-md text-light-primary text-balance">Tan Leather &amp; Brass Talwar</h3>
+                  <p class="font-title text-title-md text-light-primary tabular-nums">₹3,599</p>
+                  <p class="font-body text-body-sm text-light-on-surface-variant text-pretty">Hand-finished tan leather scabbard with deeply engraved brass chape and locket.</p>
+                </div>
+                <div class="flex items-center gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+                  <button type="button" class="quick-view-btn flex-1 py-2 rounded-sm border border-light-outline-variant text-light-primary font-label text-label-md hover:bg-light-surface-container transition-colors">
+                    Quick View
+                  </button>
+                  <button type="button" class="add-to-cart-btn flex-1 py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors">
+                    Add to Cart
+                  </button>
+                </div>
+              </div>
+            </article>
+            <article class="group bg-light-surface border border-elegant-gold/50 border-t-2 border-t-elegant-gold rounded-md overflow-hidden flex flex-col justify-between h-full hover:shadow-md transition-shadow duration-surface-enter">
+              <div class="relative aspect-[16/10] bg-light-surface-container overflow-hidden">
+                <img alt="Crimson Velvet Ceremonial Maratha Talwar" class="w-full h-full object-cover transition-transform duration-image-zoom ease-image-zoom group-hover:scale-105">
+                <button type="button" aria-label="Save to wishlist" class="wishlist-toggle absolute top-3 right-3 w-8 h-8 rounded-full bg-light-surface-container-low/95 border border-light-outline-variant flex items-center justify-center text-light-primary hover:text-light-secondary transition-colors">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">favorite</span>
+                </button>
+              </div>
+              <div class="p-gutter-md flex flex-col justify-between gap-gutter-md flex-1">
+                <div class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm text-light-secondary uppercase">Ceremonial Edition</span>
+                  <h3 class="font-title text-title-md text-light-primary text-balance">Crimson Velvet Maratha Talwar</h3>
+                  <p class="font-title text-title-md text-light-primary tabular-nums">₹3,499</p>
+                  <p class="font-body text-body-sm text-light-on-surface-variant text-pretty">Vibrant crimson velvet scabbard with gold central piping and ornate brass hilt.</p>
+                </div>
+                <div class="flex items-center gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+                  <button type="button" class="quick-view-btn flex-1 py-2 rounded-sm border border-light-outline-variant text-light-primary font-label text-label-md hover:bg-light-surface-container transition-colors">
+                    Quick View
+                  </button>
+                  <button type="button" class="add-to-cart-btn flex-1 py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors">
+                    Add to Cart
+                  </button>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section class="py-section-sm lg:py-section-lg bg-light-surface-container border-y border-light-outline-variant">
+        <div class="max-w-7xl mx-auto px-gutter-md lg:px-page-margin">
+          <div class="max-w-2xl mb-gutter-xl">
+            <span class="font-label text-label-md text-light-secondary uppercase tracking-wider">Why Choose Raj Tilak Talwar House?</span>
+            <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-light-primary mt-gutter-xs">What Makes Raj Tilak Different</h2>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg">
+            <div class="bg-light-surface-container-low border border-elegant-gold/50 border-t-2 border-t-royal-saffron rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+              <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true" class="shrink-0"></svg>
+              <h3 class="font-title text-title-md text-light-primary">In-House Manufacturing</h3>
+              <p class="font-body text-body-sm text-light-on-surface-variant text-pretty">Manufactured in our own workshop, with oversight at every stage of production.</p>
+            </div>
+            <div class="bg-light-surface-container-low border border-elegant-gold/50 border-t-2 border-t-royal-saffron rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+              <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true" class="shrink-0"></svg>
+              <h3 class="font-title text-title-md text-light-primary">Long-Lasting Quality</h3>
+              <p class="font-body text-body-sm text-light-on-surface-variant text-pretty">Carefully selected materials and finishes, with durability in mind.</p>
+            </div>
+            <div class="bg-light-surface-container-low border border-elegant-gold/50 border-t-2 border-t-royal-saffron rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+              <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true" class="shrink-0"></svg>
+              <h3 class="font-title text-title-md text-light-primary">Skilled Artisans</h3>
+              <p class="font-body text-body-sm text-light-on-surface-variant text-pretty">Traditional metalworking skills passed down through generations.</p>
+            </div>
+            <div class="bg-light-surface-container-low border border-elegant-gold/50 border-t-2 border-t-royal-saffron rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+              <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true" class="shrink-0"></svg>
+              <h3 class="font-title text-title-md text-light-primary">Attention to Every Detail</h3>
+              <p class="font-body text-body-sm text-light-on-surface-variant text-pretty">Carefully crafted artwork, decorative handles and refined finishes.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="about" class="relative overflow-hidden py-section-sm lg:py-section-lg bg-light-primary text-light-on-primary">
+        <img alt aria-hidden="true" class="pointer-events-none absolute inset-0 w-full h-full object-cover object-center">
+        <div class="pointer-events-none absolute inset-0 bg-gradient-to-r from-deep-navy-blue/20 via-deep-navy-blue/25 to-deep-navy-blue/45" aria-hidden="true"></div>
+        <div class="relative z-10 max-w-7xl mx-auto px-gutter-md lg:px-page-margin grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+          <div class="lg:col-span-6">
+            <div class="rounded-md overflow-hidden border-2 border-elegant-gold/70 ring-1 ring-royal-saffron/40 ring-offset-4 ring-offset-light-primary aspect-[16/10]">
+              <img alt="Handcrafted decorative Indian talwar with emerald velvet scabbard and ornate brass fittings" class="w-full h-full object-cover">
+            </div>
+          </div>
+          <div class="lg:col-span-6 flex flex-col gap-gutter-lg">
+            <div class="flex items-center gap-gutter-sm">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="text-elegant-gold shrink-0"></svg>
+              <span class="font-label text-label-md text-royal-saffron uppercase tracking-widest">About Us</span>
+            </div>
+            <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-deep-navy-blue text-balance">
+              A Family Craft. An Independent Brand.
+            </h2>
+            <p class="font-body text-body-lg text-light-on-primary-container text-pretty">
+              For three generations, metal craftsmanship has been a part of our family. This experience laid the foundation for Raj Tilak Talwar House, established a decade ago.
+            </p>
+            <p class="font-body text-body-md text-light-on-primary-container text-pretty">
+              Having spent years manufacturing for other businesses, we are now bringing our craftsmanship directly to customers under our own independent brand, carrying forward the traditions that have shaped our family business.
+            </p>
+            <div class="pt-gutter-xs">
+              <a href="#footer" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3.5 rounded-sm bg-royal-saffron text-on-royal-saffron font-label text-label-lg hover:bg-elegant-gold transition-colors duration-state-change">
+                <span>Read Our Story</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="business" class="py-section-sm lg:py-section-lg bg-light-surface-container rajasthani-jaali-bg border-b border-elegant-gold/40">
+        <div class="max-w-4xl mx-auto px-gutter-md lg:px-page-margin">
+          <div class="bg-light-surface-container-low border-2 border-elegant-gold/70 ring-1 ring-royal-saffron/30 ring-offset-4 ring-offset-light-surface-container rounded-md p-gutter-xl text-center flex flex-col items-center gap-gutter-md">
+            <svg width="112" height="16" viewBox="0 0 112 16" fill="none" aria-hidden="true" class="text-elegant-gold"></svg>
+            <span class="font-label text-label-md text-light-secondary uppercase tracking-wider">Business Enquiries</span>
+            <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-light-primary text-balance">
+              Built on Experience. Driven by Relationships.
+            </h2>
+            <p class="font-body text-body-lg text-light-on-surface-variant max-w-2xl text-pretty">
+              With years of manufacturing and B2B experience, we value consistent quality, clear communication and lasting professional relationships.
+            </p>
+            <div class="pt-gutter-sm">
+              <a href="#footer" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-3.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container transition-colors duration-state-change">
+                <span>Business Enquiries</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="py-section-sm lg:py-section-lg bg-light-surface">
+        <div class="max-w-7xl mx-auto px-gutter-md lg:px-page-margin">
+          <div class="text-center max-w-2xl mx-auto mb-gutter-xl flex flex-col items-center gap-gutter-xs">
+            <svg width="112" height="16" viewBox="0 0 112 16" fill="none" aria-hidden="true" class="text-elegant-gold"></svg>
+            <span class="font-label text-label-md text-light-secondary uppercase tracking-wider">Customer Reviews</span>
+            <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-light-primary">What Our Customers Say</h2>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg items-stretch">
+            <article class="bg-light-surface-container-low border border-elegant-gold/50 border-t-2 border-t-elegant-gold rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md h-full">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-label text-label-md text-light-secondary">★★★★★</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant">Sample 01</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface text-pretty">
+                “Really happy with the quality. The finishing is very good and the delivery was smooth.”
+              </p>
+            </article>
+            <article class="bg-light-surface-container-low border border-elegant-gold/50 border-t-2 border-t-elegant-gold rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md h-full">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-label text-label-md text-light-secondary">★★★★★</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant">Sample 02</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface text-pretty">
+                “Received my order in good condition. Packaging was secure and the product looks just like the pictures.”
+              </p>
+            </article>
+            <article class="bg-light-surface-container-low border border-elegant-gold/50 border-t-2 border-t-elegant-gold rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md h-full">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-label text-label-md text-light-secondary">★★★★★</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant">Sample 03</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface text-pretty">
+                “Good quality and beautiful detailing. Overall, a very good experience.”
+              </p>
+            </article>
+            <article class="bg-light-surface-container-low border border-elegant-gold/50 border-t-2 border-t-elegant-gold rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md h-full">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-label text-label-md text-light-secondary">★★★★★</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant">Sample 04</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface text-pretty">
+                “The ordering process was easy and the product was delivered on time. Happy with my purchase.”
+              </p>
+            </article>
+            <article class="bg-light-surface-container-low border border-elegant-gold/50 border-t-2 border-t-elegant-gold rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md h-full">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-label text-label-md text-light-secondary">★★★★★</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant">Sample 05</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface text-pretty">
+                “Very satisfied with the product quality. The design and finishing look even better in person.”
+              </p>
+            </article>
+            <article class="bg-light-surface-container-low border border-elegant-gold/50 border-t-2 border-t-elegant-gold rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md h-full">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-label text-label-md text-light-secondary">★★★★★</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant">Sample 06</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface text-pretty">
+                “Good customer service and quick response to my questions. Everything went smoothly.”
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section id="faq" class="py-section-sm lg:py-section-lg bg-light-surface-container rajasthani-jaali-bg border-t border-elegant-gold/40">
+        <div class="max-w-4xl mx-auto px-gutter-md lg:px-page-margin">
+          <div class="text-center mb-gutter-xl flex flex-col items-center gap-gutter-xs">
+            <svg width="112" height="16" viewBox="0 0 112 16" fill="none" aria-hidden="true" class="text-elegant-gold"></svg>
+            <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-light-primary">Frequently Asked Questions</h2>
+          </div>
+          <div class="flex flex-col gap-gutter-sm">
+            <details open class="bg-light-surface-container-low border border-elegant-gold/45 rounded-md p-gutter-lg">
+              <summary class="font-title text-title-md text-light-primary cursor-pointer list-none flex items-center justify-between gap-gutter-md">
+                <span>Does Raj Tilak Talwar House manufacture its own products?</span>
+                <span class="material-symbols-outlined text-title-md text-light-secondary" aria-hidden="true">expand_more</span>
+              </summary>
+              <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-sm text-pretty">
+                Yes, our products are manufactured in our own workshop in India by experienced artisans.
+              </p>
+            </details>
+            <details class="bg-light-surface-container-low border border-elegant-gold/45 rounded-md p-gutter-lg">
+              <summary class="font-title text-title-md text-light-primary cursor-pointer list-none flex items-center justify-between gap-gutter-md">
+                <span>Are Raj Tilak products intended for functional use?</span>
+                <span class="material-symbols-outlined text-title-md text-light-secondary" aria-hidden="true">expand_more</span>
+              </summary>
+              <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-sm text-pretty">
+                No. All our products are non-functional decorative replicas intended exclusively for display and ornamental purposes. They are not designed for use as weapons.
+              </p>
+            </details>
+            <details class="bg-light-surface-container-low border border-elegant-gold/45 rounded-md p-gutter-lg">
+              <summary class="font-title text-title-md text-light-primary cursor-pointer list-none flex items-center justify-between gap-gutter-md">
+                <span>How durable are Raj Tilak products?</span>
+                <span class="material-symbols-outlined text-title-md text-light-secondary" aria-hidden="true">expand_more</span>
+              </summary>
+              <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-sm text-pretty">
+                Our products have an expected lifespan of 25–30 years with proper care, storage and maintenance.
+              </p>
+            </details>
+            <details class="bg-light-surface-container-low border border-elegant-gold/45 rounded-md p-gutter-lg">
+              <summary class="font-title text-title-md text-light-primary cursor-pointer list-none flex items-center justify-between gap-gutter-md">
+                <span>Where can I find detailed product specifications?</span>
+                <span class="material-symbols-outlined text-title-md text-light-secondary" aria-hidden="true">expand_more</span>
+              </summary>
+              <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-sm text-pretty">
+                Individual product pages provide information about materials, dimensions, decorative finishes and intended use.
+              </p>
+            </details>
+            <details class="bg-light-surface-container-low border border-elegant-gold/45 rounded-md p-gutter-lg">
+              <summary class="font-title text-title-md text-light-primary cursor-pointer list-none flex items-center justify-between gap-gutter-md">
+                <span>How can I track my order?</span>
+                <span class="material-symbols-outlined text-title-md text-light-secondary" aria-hidden="true">expand_more</span>
+              </summary>
+              <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-sm text-pretty">
+                Order tracking details are shared via email and SMS once your order is dispatched from our workshop.
+              </p>
+            </details>
+            <details class="bg-light-surface-container-low border border-elegant-gold/45 rounded-md p-gutter-lg">
+              <summary class="font-title text-title-md text-light-primary cursor-pointer list-none flex items-center justify-between gap-gutter-md">
+                <span>What is your return and refund policy?</span>
+                <span class="material-symbols-outlined text-title-md text-light-secondary" aria-hidden="true">expand_more</span>
+              </summary>
+              <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-sm text-pretty">
+                Please refer to our Return &amp; Refund Policy for detailed information about eligibility, conditions and timelines.
+              </p>
+            </details>
+            <details class="bg-light-surface-container-low border border-elegant-gold/45 rounded-md p-gutter-lg">
+              <summary class="font-title text-title-md text-light-primary cursor-pointer list-none flex items-center justify-between gap-gutter-md">
+                <span>How can I contact customer support?</span>
+                <span class="material-symbols-outlined text-title-md text-light-secondary" aria-hidden="true">expand_more</span>
+              </summary>
+              <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-sm text-pretty">
+                You can reach our team through the phone, email or WhatsApp details available on our Contact Us page.
+              </p>
+            </details>
+          </div>
+          <div class="mt-gutter-xl text-center bg-light-surface-container-low border-2 border-elegant-gold/70 ring-1 ring-royal-saffron/30 ring-offset-4 ring-offset-light-surface-container rounded-md p-gutter-xl flex flex-col items-center gap-gutter-sm">
+            <h3 class="font-headline text-headline-sm text-light-primary">Still have a question?</h3>
+            <p class="font-body text-body-md text-light-on-surface-variant">Our team is here to help.</p>
+            <a href="#footer" class="mt-gutter-xs inline-flex items-center justify-center px-gutter-lg py-3 rounded-sm bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container transition-colors">
+              Contact Us
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+    <div class="w-full overflow-hidden bg-light-primary text-elegant-gold" aria-hidden="true">
+      <svg class="w-full h-4" preserveAspectRatio="none"></svg>
+    </div>
+    <footer id="footer" class="relative overflow-hidden bg-light-primary text-light-on-primary">
+      <img alt aria-hidden="true" class="pointer-events-none absolute inset-0 w-full h-full object-cover object-center">
+      <div class="pointer-events-none absolute inset-0 bg-gradient-to-r from-deep-navy-blue/25 via-deep-navy-blue/35 to-deep-navy-blue/45" aria-hidden="true"></div>
+      <div class="relative z-10 max-w-7xl mx-auto px-gutter-md lg:px-page-margin py-section-sm lg:py-section-lg grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-gutter-xl">
+        <div class="lg:col-span-3 flex flex-col gap-gutter-md">
+          <div class="flex flex-col">
+            <span class="font-headline text-headline-sm text-on-deep-navy-blue tracking-wide">Raj Tilak Talwar House</span>
+          </div>
+          <p class="font-body text-body-sm text-light-on-primary-container max-w-sm text-pretty">
+            An Indian manufacturing brand carrying forward three generations of metal craftsmanship through distinctive decorative designs.
+          </p>
+          <div class="pt-gutter-xs">
+            <h3 class="font-label text-label-md text-elegant-gold uppercase mb-gutter-xs">Follow Us</h3>
+            <div class="flex items-center gap-gutter-md">
+              <a href="#footer" aria-label="Instagram" class="text-light-on-primary-container hover:text-royal-saffron transition-colors font-label text-label-md">Instagram</a>
+              <span class="text-light-on-primary-container/40" aria-hidden="true">|</span>
+              <a href="#footer" aria-label="YouTube" class="text-light-on-primary-container hover:text-royal-saffron transition-colors font-label text-label-md">YouTube</a>
+            </div>
+          </div>
+        </div>
+        <div class="lg:col-span-2 flex flex-col gap-gutter-sm">
+          <h3 class="font-label text-label-md text-elegant-gold uppercase mb-gutter-xs">Quick Links</h3>
+          <a href="#top" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Home</a>
+          <a href="#collections" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Our Collections</a>
+          <a href="#about" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">About Us</a>
+          <a href="#business" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Business Enquiries</a>
+          <a href="#faq" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Contact Us</a>
+        </div>
+        <div class="lg:col-span-2 flex flex-col gap-gutter-sm">
+          <h3 class="font-label text-label-md text-elegant-gold uppercase mb-gutter-xs">Our Collections</h3>
+          <a href="#collections" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Maratha Talwar</a>
+          <a href="#collections" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Chhatrapati Shivaji Maharaj Talwar</a>
+          <a href="#collections" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Khanda Talwar</a>
+          <a href="#collections" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Japanese Katana</a>
+        </div>
+        <div class="lg:col-span-2 flex flex-col gap-gutter-sm">
+          <h3 class="font-label text-label-md text-elegant-gold uppercase mb-gutter-xs">Customer Support</h3>
+          <a href="#faq" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Frequently Asked Questions</a>
+          <a href="#footer" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Track Order</a>
+          <a href="#footer" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Shipping &amp; Delivery Policy</a>
+          <a href="#footer" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Cancellation Policy</a>
+          <a href="#footer" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Return &amp; Refund Policy</a>
+          <h3 class="font-label text-label-md text-elegant-gold uppercase mt-gutter-sm mb-gutter-xs">Legal</h3>
+          <a href="#footer" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Privacy Policy</a>
+          <a href="#footer" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Terms &amp; Conditions</a>
+        </div>
+        <div class="lg:col-span-3 flex flex-col gap-gutter-sm">
+          <h3 class="font-label text-label-md text-elegant-gold uppercase mb-gutter-xs">Get in Touch</h3>
+          <p class="font-body text-body-sm text-light-on-primary-container">Phone: [Contact Number]</p>
+          <p class="font-body text-body-sm text-light-on-primary-container">Email: [Email Address]</p>
+          <p class="font-body text-body-sm text-light-on-primary-container">Address: [Business Address]</p>
+        </div>
+      </div>
+      <div class="relative z-10 border-t border-light-primary-container">
+        <div class="max-w-7xl mx-auto px-gutter-md lg:px-page-margin py-gutter-md flex flex-col sm:flex-row items-center justify-between gap-gutter-sm text-body-sm text-light-on-primary-container">
+          <span>© 2026 Raj Tilak Talwar House. All Rights Reserved.</span>
+          <span class="font-mono text-mono-sm">Proudly Made in India · Non-Functional Decorative Replicas</span>
+        </div>
+      </div>
+    </footer>
+</div></body></html>
