@@ -576,10 +576,7 @@ dialog::backdrop {
   align-items: center;
   justify-content: space-between;
   padding: 58px 40px 30px;
-  background:
-    linear-gradient(#07182bf5, #101d3510 50%, #091a2cf0),
-    url("../src/images/hero.webp") center / contain no-repeat,
-    #091a2c;
+  background: #020711 url("./login-portrait.webp") center / contain no-repeat;
 }
 .portrait .brand {
   width: 230px;
@@ -762,12 +759,12 @@ dialog::backdrop {
     width: min(425px, 100%);
   }
   .portrait {
-    min-height: 220px;
-    padding: 32px;
-    background:
-      linear-gradient(#08172bcc, #0c1f34c7),
-      url("../src/images/hero.webp") center 55% / contain no-repeat,
-      #091a2c;
+    aspect-ratio: 16 / 9;
+    padding: 14px 24px;
+    background-image: url("./login-landscape.webp");
+  }
+  .portrait .brand {
+    width: min(48%, 178px);
   }
   .ornament {
     display: none;
