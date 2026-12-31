@@ -453,21 +453,29 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden && el("checkout-modal").hidden) load(true);
 });
 import store from "./store.json";
-const contact = el("contact").parentElement.querySelectorAll("p");
 for (const [i, key] of ["phone", "email", "address"].entries()) {
   const value = store[key];
   if (!value) continue;
+  const contact = document.querySelector(`[data-contact="${key}"]`);
   const node = document.createElement(i === 2 ? "span" : "a");
   node.textContent = value;
-  if (i < 2) node.href = (i === 0 ? "tel:" : "mailto:") + value;
-  contact[i].replaceChildren(key[0].toUpperCase() + key.slice(1) + ": ", node);
+  if (i < 2) node.href = (i === 0 ? "tel:" + value.replace(/\s/g, "") : "mailto:" + value);
+  if (i < 2) node.className = "hover:text-royal-saffron transition-colors";
+  contact.replaceChildren(key[0].toUpperCase() + key.slice(1) + ": ", node);
+  contact.hidden = false;
 }
 for (const item of all("footer span[aria-disabled]")) {
-  const href = store.links[item.textContent.trim()];
+  const social = item.dataset.social;
+  const href = store.links[social || item.textContent.trim()];
   if (!href || !/^(https:\/\/|\/[^/])/.test(href)) continue;
   const link = document.createElement("a");
   link.href = href;
+  if (social) {
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.setAttribute("aria-label", social);
+  }
   link.className = item.className;
-  link.textContent = item.textContent;
+  link.append(...item.childNodes);
   item.replaceWith(link);
 }

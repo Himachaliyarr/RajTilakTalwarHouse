@@ -736,7 +736,7 @@
                 <svg class="icon text-title-md text-light-secondary" aria-hidden="true"><use href="#icon-expand_more"/></svg>
               </summary>
               <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-sm text-pretty">
-                You can reach our team through the phone, email or WhatsApp details available on our Contact Us page.
+                You can reach our team by phone or through Instagram using the links in the footer.
               </p>
             </details>
           </div>
@@ -782,9 +782,21 @@
           <div class="pt-gutter-xs">
             <h3 class="font-label text-label-md text-elegant-gold uppercase mb-gutter-xs">Follow Us</h3>
             <div class="flex items-center gap-gutter-md">
-              <span title="Details coming soon" aria-disabled="true" aria-label="Instagram" class="text-light-on-primary-container hover:text-royal-saffron transition-colors font-label text-label-md">Instagram</span>
-              <span class="text-light-on-primary-container/40" aria-hidden="true">|</span>
-              <span title="Details coming soon" aria-disabled="true" aria-label="YouTube" class="text-light-on-primary-container hover:text-royal-saffron transition-colors font-label text-label-md">YouTube</span>
+              <span data-social="Instagram" aria-disabled="true" aria-label="Instagram" class="inline-flex items-center justify-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-royal-saffron">
+                <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
+                  <defs><linearGradient id="instagram-brand" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#feda75"/><stop offset=".35" stop-color="#fa7e1e"/><stop offset=".6" stop-color="#d62976"/><stop offset="1" stop-color="#4f5bd5"/></linearGradient></defs>
+                  <rect x="1" y="1" width="22" height="22" rx="6" fill="url(#instagram-brand)"/>
+                  <rect x="5" y="5" width="14" height="14" rx="4" fill="none" stroke="white" stroke-width="1.8"/>
+                  <circle cx="12" cy="12" r="3.3" fill="none" stroke="white" stroke-width="1.8"/>
+                  <circle cx="16.7" cy="7.5" r="1" fill="white"/>
+                </svg>
+              </span>
+              <span data-social="YouTube" aria-disabled="true" aria-label="YouTube" title="YouTube link unavailable" class="inline-flex items-center justify-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-royal-saffron">
+                <svg width="32" height="28" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x=".5" y="5" width="23" height="14" rx="4" fill="#ff0000"/>
+                  <path fill="white" d="m9.5 15.5 6.3-3.5-6.3-3.5Z"/>
+                </svg>
+              </span>
             </div>
           </div>
         </div>
@@ -796,7 +808,7 @@
           <a href="#collections" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Our Collections</a>
           <a href="#about" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">About Us</a>
           <a href="#business" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Business Enquiries</a>
-          <a href="#faq" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Contact Us</a>
+          <a href="#contact" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Contact Us</a>
         </div>
 
         <!-- Our Collections -->
@@ -824,7 +836,9 @@
         <!-- Get in Touch -->
         <div class="lg:col-span-3 flex flex-col gap-gutter-sm">
           <h3 id="contact" class="font-label text-label-md text-elegant-gold uppercase mb-gutter-xs">Get in Touch</h3>
-          <p class="font-body text-body-sm text-light-on-primary-container">Phone: [Contact Number]</p><p class="font-body text-body-sm text-light-on-primary-container">Email: [Email Address]</p><p class="font-body text-body-sm text-light-on-primary-container">Address: [Business Address]</p>
+          <p data-contact="phone" class="font-body text-body-sm text-light-on-primary-container" hidden></p>
+          <p data-contact="email" class="font-body text-body-sm text-light-on-primary-container" hidden></p>
+          <p data-contact="address" class="font-body text-body-sm text-light-on-primary-container" hidden></p>
 
 
         </div>
