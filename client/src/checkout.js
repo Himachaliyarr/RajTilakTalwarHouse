@@ -42,6 +42,37 @@ function fail(message) {
   modal.scrollTop = 0;
 }
 let pending;
+function offerReceipt(order, delivery) {
+  const button = el("success-download");
+  const status = el("success-download-status");
+  let pdf;
+  async function download() {
+    button.disabled = true;
+    status.textContent = "Preparing your order details…";
+    try {
+      if (!pdf) {
+        const { orderPdf } = await import("./order-pdf");
+        pdf = await orderPdf(order, delivery);
+      }
+      const link = document.createElement("a");
+      const url = URL.createObjectURL(pdf);
+      link.href = url;
+      link.download = order.id + ".pdf";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      status.textContent = "If the download didn’t start, use the button above.";
+    } catch {
+      status.textContent = "Your order is confirmed. Please retry the PDF download.";
+    } finally {
+      button.disabled = false;
+    }
+  }
+  button.onclick = download;
+  void download();
+}
+
 export async function checkout(cart, clear) {
   if (!cart.length) return;
   const advanceAmount = 180;
@@ -116,6 +147,7 @@ export async function checkout(cart, clear) {
     try {
       if (!pending) pending = { ...data, ...(await pay(data)) };
       const order = await api("orders", pending);
+      const { name, phone, address, pincode } = pending;
       pending = null;
       clear();
       set("success-order-id", order.id);
@@ -130,6 +162,7 @@ export async function checkout(cart, clear) {
         .querySelectorAll("input:not([type=radio])")
         .forEach((n) => (n.value = ""));
       step("success");
+      offerReceipt(order, { name, phone, address, pincode });
     } catch (e) {
       fail(
         pending?.razorpayPaymentId

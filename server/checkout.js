@@ -171,6 +171,7 @@ async function saveOrder(orders, snapshot, paymentId, method) {
   const { id, paymentMode, codDue } = saved;
   return {
     id,
+    date: saved.date,
     paymentId: saved.paymentId,
     paymentMode,
     codDue,
