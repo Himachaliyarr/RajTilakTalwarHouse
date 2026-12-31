@@ -67,6 +67,60 @@ test("Super Admin manages staff, profiles and access revocation", async (t) => {
     409,
   );
   await signIn(staff, "Team+Shop@Example.org", password);
+  const resetPath = "accounts/reset-login-limit";
+  const ip = "127.0.0.1";
+  const visitor = await browser.newPage();
+  const blockedPath = "accounts/blocked-ips";
+  assert.equal((await api(visitor, blockedPath)).status(), 401);
+  assert.equal((await api(staff, blockedPath)).status(), 403);
+  const blocked = owner.getByRole("region", { name: "Blocked IPs" });
+  await blocked.getByText("No active login blocks.").waitFor();
+  assert.equal((await api(visitor, resetPath, "POST", { ip })).status(), 401);
+  assert.equal((await api(staff, resetPath, "POST", { ip })).status(), 403);
+  assert.equal(
+    (await api(owner, resetPath, "POST", { ip: "*" })).status(),
+    400,
+  );
+  const attempt = (password) =>
+    api(visitor, "login", "POST", { username: "admin", password });
+  for (let i = 0; i < 6; i++)
+    assert.equal((await attempt("wrong")).status(), 401);
+  assert.equal(
+    (await api(owner, resetPath, "POST", { ip: "203.0.113.1" })).status(),
+    204,
+  );
+  assert.equal((await attempt(adminPassword)).status(), 429);
+  await blocked.getByRole("button", { name: "Refresh" }).click();
+  await blocked.getByText(ip, { exact: true }).waitFor();
+  await blocked.getByText("admin", { exact: true }).waitFor();
+  await blocked.getByText("6 failed attempts").waitFor();
+  await blocked.getByText(/\d+m \d+s remaining/).waitFor();
+  await blocked.getByRole("button", { name: "Unblock" }).click();
+  await owner.getByText(`Unblocked ${ip}.`).waitFor();
+  await blocked.getByText("No active login blocks.").waitFor();
+  assert.equal((await attempt(adminPassword)).status(), 200);
+  assert.equal(
+    await db
+      .collection("admin_audit")
+      .countDocuments({ action: "login-limit-reset" }),
+    2,
+  );
+  const counters = db.collection("request_limits");
+  for (let i = 0; i < 6; i++)
+    assert.equal((await attempt("wrong")).status(), 401);
+  await counters.updateOne(
+    { loginIp: ip },
+    { $set: { resetTime: new Date(0) } },
+  );
+  assert.deepEqual((await (await api(owner, blockedPath)).json()).rows, []);
+  assert.equal((await attempt("wrong")).status(), 401);
+  assert.equal((await counters.findOne({ loginIp: ip })).failedLogins, 1);
+  await blocked.getByText("Reset login limit manually").click();
+  await blocked.getByLabel("IP address").fill(ip);
+  await blocked.getByRole("button", { name: "Reset login limit" }).click();
+  await owner.getByText(`Login limit reset for ${ip}.`).waitFor();
+  assert.equal(await counters.countDocuments({ loginIp: ip }), 0);
+  await visitor.close();
   assert.equal(
     (
       await api(staff, "profile", "PATCH", {

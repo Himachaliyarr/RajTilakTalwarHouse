@@ -6,6 +6,7 @@ import {
   validPassword,
 } from "./accounts.js";
 import express from "express";
+import { ipKeyGenerator } from "express-rate-limit";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import sharp from "sharp";
 import catalog from "./catalog.json" with { type: "json" };
@@ -118,6 +119,8 @@ export function adminRouter({
   products,
   orders,
   password,
+  adminLogin,
+  failures,
   limitRequests,
   audit,
 }) {
@@ -137,10 +140,11 @@ export function adminRouter({
       await audit.insertOne({
         actor: res.locals.account._id,
         action,
-        ...(action.startsWith("admin-") ||
-        ["profile", "password"].includes(action)
-          ? { accountId: targetId }
-          : { productId: targetId }),
+        ...(action === "login-limit-reset"
+          ? { networkHash: digest(targetId).toString("hex") }
+          : action.startsWith("admin-") || ["profile", "password"].includes(action)
+            ? { accountId: targetId }
+            : { productId: targetId }),
         at: new Date(),
       });
     } catch {
@@ -167,13 +171,22 @@ export function adminRouter({
       return error(res, 403, "Open the admin panel on this site.");
     next();
   });
+  const loginLimiter = limitRequests(
+    "admin-login",
+    adminLogin.limit,
+    adminLogin.windowMs,
+    true,
+  );
   admin.post(
     "/login",
-    limitRequests("admin-login", 6, 15 * 60 * 1000, true),
+    loginLimiter,
     express.json({ limit: "16kb" }),
     async (req, res) => {
       const account = await loginAccount(accounts, req.body, password);
-      if (!account) return error(res, 401, "Incorrect username or password.");
+      if (!account) {
+        await failures.record(req);
+        return error(res, 401, "Incorrect username or password.");
+      }
       const now = Date.now();
       sessions.delete(sessionKey(req));
       for (const [key, session] of sessions)
@@ -229,7 +242,19 @@ export function adminRouter({
     sessions.delete(res.locals.token);
     res.clearCookie(cookie, options).sendStatus(204);
   });
-  accountRoutes(admin, { accounts, password, limitRequests, record, sessions });
+  accountRoutes(admin, {
+    accounts,
+    password,
+    limitRequests,
+    record,
+    sessions,
+    failures,
+    async resetLoginLimit(ip, res) {
+      const key = ipKeyGenerator(ip);
+      await loginLimiter.resetKey(key);
+      await record(res, "login-limit-reset", key);
+    },
+  });
   admin.use("/orders", permit("orders"));
   // Older clients can still page through orders. Keep search terms in POST bodies.
   admin.get("/orders", listOrders);

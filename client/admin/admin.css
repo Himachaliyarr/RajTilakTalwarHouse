@@ -854,6 +854,13 @@ dialog::backdrop {
 .member + .member {
   border-top: 1px solid var(--line);
 }
+.accounts .blockedRow {
+  padding: 16px 0 0;
+  border-top: 1px solid var(--line);
+}
+.accounts summary {
+  cursor: pointer;
+}
 .access {
   border: 1px solid var(--line);
   padding: 16px;

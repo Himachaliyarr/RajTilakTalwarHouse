@@ -328,6 +328,154 @@ function AdminEditor({ user, close, onSaved }) {
     </Dialog>
   );
 }
+function BlockedIPs({ notify }) {
+  const [page, setPage] = useState(1);
+  const [revision, refresh] = useState(0);
+  const [data, setData] = useState();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    let active = true;
+    setError("");
+    setData();
+    request(`admin/accounts/blocked-ips?page=${page}`)
+      .then((result) => {
+        if (!active) return;
+        if (!result.rows.length && page > 1) return setPage(page - 1);
+        setNow(Date.now());
+        setData({ ...result, offset: result.now - Date.now() });
+      })
+      .catch((err) => active && setError(err.message));
+    return () => {
+      active = false;
+    };
+  }, [page, revision]);
+  useEffect(() => {
+    if (!data?.rows.length) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [data]);
+  const reload = () => refresh((n) => n + 1);
+  async function unblock(ip) {
+    setBusy(ip);
+    setError("");
+    try {
+      await request("admin/accounts/reset-login-limit", "POST", { ip });
+      notify(`Unblocked ${ip}.`);
+      reload();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy("");
+    }
+  }
+  const rows = data?.rows.filter((row) => row.resetAt > now + data.offset);
+  return (
+    <section className="panel fields" aria-label="Blocked IPs">
+      <div className="spread accountRow">
+        <h2>Blocked IPs</h2>
+        <button onClick={reload} disabled={!!busy}>
+          Refresh
+        </button>
+      </div>
+      <p className="muted">
+        The last username entered is unverified. Unblocking clears the limit for
+        everyone on that IP address or IPv6 /56 network.
+      </p>
+      {error && <p role="alert">{error}</p>}
+      {!data && !error && <p>Loading blocked IPs…</p>}
+      {rows?.length === 0 && <p>No active login blocks.</p>}
+      {rows?.map(({ ip, username, attempts, resetAt }) => {
+        const seconds = Math.ceil((resetAt - now - data.offset) / 1000);
+        return (
+          <div className="accountRow member blockedRow" key={ip}>
+            <div>
+              <strong>{ip}</strong>
+              <small>
+                Last username or email · <bdi>{username || "Unknown"}</bdi>
+              </small>
+            </div>
+            <div>
+              {attempts} failed {attempts === 1 ? "attempt" : "attempts"}
+              <small>
+                {Math.floor(seconds / 60)}m {seconds % 60}s remaining
+              </small>
+            </div>
+            <button disabled={!!busy} onClick={() => unblock(ip)}>
+              {busy === ip ? "Unblocking…" : "Unblock"}
+            </button>
+          </div>
+        );
+      })}
+      {(page > 1 || data?.more) && (
+        <div className="accountRow">
+          <button
+            disabled={page === 1 || !!busy}
+            onClick={() => setPage(page - 1)}
+          >
+            Previous
+          </button>
+          Page {page}
+          <button
+            disabled={!data?.more || !!busy}
+            onClick={() => setPage(page + 1)}
+          >
+            Next
+          </button>
+        </div>
+      )}
+      <details>
+        <summary>Reset login limit manually</summary>
+        <LoginLimitReset notify={notify} reload={reload} />
+      </details>
+    </section>
+  );
+}
+
+function LoginLimitReset({ notify, reload }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function reset(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const ip = form.elements.ip.value.trim();
+    setBusy(true);
+    setError("");
+    try {
+      await request("admin/accounts/reset-login-limit", "POST", { ip });
+      form.reset();
+      reload();
+      notify(`Login limit reset for ${ip}.`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form className="fields" onSubmit={reset}>
+      <label>
+        IP address
+        <input
+          name="ip"
+          required
+          maxLength={45}
+          placeholder="203.0.113.10"
+          autoComplete="off"
+          disabled={busy}
+        />
+      </label>
+      {error && <p role="alert">{error}</p>}
+      <div>
+        <button className="primary" disabled={busy}>
+          {busy ? "Resetting…" : "Reset login limit"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export function Accounts({ notify }) {
   const [rows, setRows] = useState(),
     [selected, select] = useState(),
@@ -390,6 +538,7 @@ export function Accounts({ notify }) {
           ))
         )}
       </section>
+      {rows && <BlockedIPs notify={notify} />}
       {selected && (
         <AdminEditor user={selected} close={() => select()} onSaved={saved} />
       )}

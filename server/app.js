@@ -1,6 +1,7 @@
 import { prepareAccounts } from "./accounts.js";
 import express from "express";
-import { createLimiter } from "./limits.js";
+import { createLimiter, loginFailures } from "./limits.js";
+import { loginSettings } from "./config.js";
 import { checkoutRouter } from "./checkout.js";
 import helmet from "helmet";
 import catalog from "./catalog.json" with { type: "json" };
@@ -13,7 +14,7 @@ import {
 
 export async function createApp(
   db,
-  { payment = {}, adminPassword, trustProxy = false } = {},
+  { payment = {}, adminPassword, adminLogin = loginSettings(), trustProxy = false } = {},
 ) {
   const products = db.collection("products"),
     orders = db.collection("orders");
@@ -94,6 +95,8 @@ export async function createApp(
       products,
       orders,
       password: adminPassword,
+      adminLogin,
+      failures: loginFailures(db, adminLogin.limit),
       limitRequests,
       audit: db.collection("admin_audit"),
     }),

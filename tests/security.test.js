@@ -47,6 +47,14 @@ test("only the main admin password is used and proxy trust is explicit", () => {
   assert.equal(storeConfig({ ...env, DEMO_CHECKOUT: "true" }).demo, undefined);
 });
 
+test("admin login limits accept positive integers and default to six per 15 minutes", () => {
+  const env = { MONGODB_URI: "mongodb://localhost/fixture" };
+  assert.deepEqual(storeConfig(env).adminLogin, { limit: 6, windowMs: 900000 });
+  for (const key of ["ADMIN_LOGIN_LIMIT", "ADMIN_LOGIN_WINDOW_MINUTES"])
+    for (const value of ["0", "-1", "1.5", "abc"])
+      assert.throws(() => storeConfig({ ...env, [key]: value }), new RegExp(key));
+});
+
 test("asset guard blocks private settings without logging them", () => {
   assert.equal(publicOrigin("https://example.org/"), "https://example.org");
   assert.throws(() => publicOrigin("https://demo:fixture@example.org/"));
@@ -308,6 +316,23 @@ test("payment recovery, admin and response boundaries", async (t) => {
       assert.equal(await db.collection("orders").countDocuments(), 3);
     },
   );
+
+  await t.test("custom admin login limit and window apply to failed attempts", async () => {
+    const config = storeConfig({
+      MONGODB_URI: "mongodb://localhost/fixture",
+      ADMIN_PASSWORD: adminPassword,
+      ADMIN_LOGIN_LIMIT: "2",
+      ADMIN_LOGIN_WINDOW_MINUTES: "3",
+    });
+    const { post } = await start(config, client.db("login_limits"));
+    for (const status of [401, 401, 429]) {
+      const response = await post("admin/login", { password: "invalid" }, {
+        "X-Admin-Request": "1",
+      });
+      assert.equal(response.status, status);
+      assert.equal(response.headers.get("ratelimit-policy"), "2;w=180");
+    }
+  });
 
   await t.test(
     "admin cookies, login throttle and payment limits persist across instances",

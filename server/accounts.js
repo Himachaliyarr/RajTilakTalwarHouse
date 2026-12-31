@@ -1,4 +1,5 @@
 import express from "express";
+import { isIP } from "node:net";
 import { randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import sharp from "sharp";
@@ -140,7 +141,7 @@ async function avatar(value) {
 
 export function accountRoutes(
   admin,
-  { accounts, password, limitRequests, record, sessions },
+  { accounts, password, limitRequests, record, sessions, failures, resetLoginLimit },
 ) {
   const json = express.json({ limit: "8kb" });
   const conflict = (res) =>
@@ -206,6 +207,19 @@ export function accountRoutes(
       ? next()
       : fail(res, 403, "Super Admin access required."),
   );
+  admin.get("/accounts/blocked-ips", async (req, res) => {
+    const page = Number(req.query.page ?? 1);
+    if (!Number.isSafeInteger(page) || page < 1 || page > 1_000_000)
+      return fail(res, 400, "Invalid page.");
+    res.json(await failures.list(page));
+  });
+  admin.post("/accounts/reset-login-limit", json, async (req, res) => {
+    const ip = typeof req.body?.ip === "string" ? req.body.ip.trim() : "";
+    if (!isIP(ip) || ip.includes("%"))
+      return fail(res, 400, "Enter a valid IPv4 or IPv6 address.");
+    await resetLoginLimit(ip, res);
+    res.sendStatus(204);
+  });
   admin.get("/accounts", async (req, res) => {
     const rows = await accounts
       .find({}, { projection: { hash: 0, salt: 0, photo: 0 } })

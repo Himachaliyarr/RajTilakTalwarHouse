@@ -49,10 +49,27 @@ function paymentSettings(env) {
   return { keyId, keySecret, webhookSecret };
 }
 
+function positiveInteger(env, key, fallback, max = Number.MAX_SAFE_INTEGER) {
+  const value = env[key]?.trim();
+  if (!value) return fallback;
+  if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > max)
+    throw Error(`Set ${key} to an integer between 1 and ${max}.`);
+  return Number(value);
+}
+
+export function loginSettings(env = {}) {
+  return {
+    limit: positiveInteger(env, "ADMIN_LOGIN_LIMIT", 6),
+    windowMs:
+      positiveInteger(env, "ADMIN_LOGIN_WINDOW_MINUTES", 15, 35791) * 60_000,
+  };
+}
+
 export function storeConfig(env) {
   if (!env.MONGODB_URI?.trim()) throw Error("Set MONGODB_URI for production.");
   return {
     adminPassword: env.ADMIN_PASSWORD,
+    adminLogin: loginSettings(env),
     trustProxy: trustedProxies(env.TRUSTED_PROXIES),
     payment: paymentSettings(env),
   };
