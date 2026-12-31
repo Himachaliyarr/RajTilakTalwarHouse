@@ -57,6 +57,26 @@ function positiveInteger(env, key, fallback, max = Number.MAX_SAFE_INTEGER) {
   return Number(value);
 }
 
+function clientOrigin(value) {
+  const raw = value?.trim() || "http://localhost:5173";
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw Error("Set CLIENT_ORIGIN to a public HTTP or HTTPS origin.");
+  }
+  if (
+    !["http:", "https:"].includes(url.protocol) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    url.pathname !== "/"
+  )
+    throw Error("Set CLIENT_ORIGIN to a public HTTP or HTTPS origin.");
+  return url.origin;
+}
+
 export function loginSettings(env = {}) {
   return {
     limit: positiveInteger(env, "ADMIN_LOGIN_LIMIT", 6),
@@ -71,6 +91,7 @@ export function storeConfig(env) {
     adminPassword: env.ADMIN_PASSWORD,
     adminLogin: loginSettings(env),
     trustProxy: trustedProxies(env.TRUSTED_PROXIES),
+    clientOrigin: clientOrigin(env.CLIENT_ORIGIN),
     payment: paymentSettings(env),
   };
 }

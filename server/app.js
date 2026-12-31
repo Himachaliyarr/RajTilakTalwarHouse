@@ -14,7 +14,13 @@ import {
 
 export async function createApp(
   db,
-  { payment = {}, adminPassword, adminLogin = loginSettings(), trustProxy = false } = {},
+  {
+    payment = {},
+    adminPassword,
+    adminLogin = loginSettings(),
+    trustProxy = false,
+    clientOrigin = "http://localhost:5173",
+  } = {},
 ) {
   const products = db.collection("products"),
     orders = db.collection("orders");
@@ -47,10 +53,9 @@ export async function createApp(
   app.disable("x-powered-by");
   app.use((req, res, next) => {
     const origin = req.headers.origin;
-    const allowedOrigins = new Set([
-      "http://localhost:5173",
-      "http://127.0.0.1:5173",
-    ]);
+    const allowedOrigins = new Set([clientOrigin]);
+    if (clientOrigin === "http://localhost:5173")
+      allowedOrigins.add("http://127.0.0.1:5173");
     if (origin && allowedOrigins.has(origin)) {
       res.set("Access-Control-Allow-Origin", origin);
       res.set("Access-Control-Allow-Credentials", "true");

@@ -20,6 +20,15 @@ test("only the main admin password is used and proxy trust is explicit", () => {
   };
   assert.equal(storeConfig(env).adminPassword, env.ADMIN_PASSWORD);
   assert.equal(storeConfig(env).trustProxy, false);
+  assert.equal(storeConfig(env).clientOrigin, "http://localhost:5173");
+  assert.equal(
+    storeConfig({ ...env, CLIENT_ORIGIN: "https://shop.example.org/" })
+      .clientOrigin,
+    "https://shop.example.org",
+  );
+  assert.throws(() =>
+    storeConfig({ ...env, CLIENT_ORIGIN: "https://shop.example.org/path" }),
+  );
   assert.equal(storeConfig(env).payment.keyId, env.RAZORPAY_KEY_ID);
   for (const keyId of [
     "rzp_test_public",
@@ -65,8 +74,14 @@ test("asset guard blocks private settings without logging them", () => {
     process.env.ADMIN_PASSWORD = canary;
     const guard = assetGuard();
     assert.throws(
-      () => guard.generateBundle({}, [{ type: "chunk", code: canary }]),
-      (err) => !err.message.includes(canary),
+      () =>
+        guard.generateBundle({}, [
+          { type: "chunk", fileName: "fixture.js", code: canary },
+        ]),
+      (err) =>
+        err.message.includes("ADMIN_PASSWORD") &&
+        err.message.includes("fixture.js") &&
+        !err.message.includes(canary),
     );
   } finally {
     if (before === undefined) delete process.env.ADMIN_PASSWORD;

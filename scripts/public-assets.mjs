@@ -14,16 +14,20 @@ export function assetGuard() {
     "RAZORPAY_KEY_SECRET",
     "RAZORPAY_WEBHOOK_SECRET",
   ]
-    .flatMap((key) => [...envs.map((env) => env[key]), process.env[key]])
-    .filter(Boolean);
-  function check(bytes) {
-    if (
-      secrets.some((value) => bytes.includes(value)) ||
-      bytes.includes("mongodb+srv://") ||
-      bytes.includes("mongodb://")
-    )
+    .map((key) => [
+      key,
+      [...envs.map((env) => env[key]), process.env[key]].filter(Boolean),
+    ])
+    .filter(([, values]) => values.length);
+  function check(bytes, file) {
+    const matches = secrets
+      .filter(([, values]) => values.some((value) => bytes.includes(value)))
+      .map(([key]) => key);
+    if (bytes.includes("mongodb+srv://") || bytes.includes("mongodb://"))
+      matches.push("MongoDB URI marker");
+    if (matches.length)
       throw Error(
-        "Private configuration detected in public assets. Build stopped.",
+        `Private configuration (${matches.join(", ")}) detected in public asset "${file}". Build stopped.`,
       );
   }
   return {
@@ -31,12 +35,15 @@ export function assetGuard() {
     buildStart() {
       for (const file of readdirSync("client/public", { recursive: true })) {
         const path = join("client/public", file);
-        if (statSync(path).isFile()) check(readFileSync(path));
+        if (statSync(path).isFile()) check(readFileSync(path), path);
       }
     },
     generateBundle(_, bundle) {
       for (const file of Object.values(bundle))
-        check(Buffer.from(file.type === "chunk" ? file.code : file.source));
+        check(
+          Buffer.from(file.type === "chunk" ? file.code : file.source),
+          file.fileName,
+        );
     },
   };
 }
