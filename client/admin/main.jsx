@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { API_BASE_URL } from "../src/api-url.js";
 import brandLogo from "../src/images/rajtilak-logo.webp";
 import {
   Package,
@@ -39,8 +40,9 @@ const date = (d) =>
     timeZone: "Asia/Kolkata",
   });
 async function request(path, method = "GET", body, revision) {
-  const response = await fetch("/api/" + path, {
+  const response = await fetch(API_BASE_URL + "/api/" + path, {
     method,
+    credentials: "include",
     headers: {
       "X-Admin-Request": "1",
       ...(body ? { "Content-Type": "application/json" } : {}),

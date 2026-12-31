@@ -15,6 +15,12 @@ export default ({ mode }) => ({
   },
   plugins: [assetGuard()],
   server: {
+    fs: {
+      allow: [
+        resolve("."),
+        resolve("node_modules/@fontsource"),
+      ],
+    },
     proxy: {
       "/api": "http://127.0.0.1:5001",
     },

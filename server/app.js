@@ -28,6 +28,25 @@ export async function createApp(
   );
   const app = express();
   app.disable("x-powered-by");
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    const allowedOrigins = new Set([
+      "http://localhost:5173",
+      "http://127.0.0.1:5173",
+    ]);
+    if (origin && allowedOrigins.has(origin)) {
+      res.set("Access-Control-Allow-Origin", origin);
+      res.set("Access-Control-Allow-Credentials", "true");
+      res.set("Vary", "Origin");
+      res.set(
+        "Access-Control-Allow-Headers",
+        "Content-Type, X-Admin-Request, If-Match",
+      );
+      res.set("Access-Control-Allow-Methods", "GET,POST,PATCH,DELETE,OPTIONS");
+    }
+    if (req.method === "OPTIONS" && origin) return res.sendStatus(204);
+    next();
+  });
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: "cross-origin" },

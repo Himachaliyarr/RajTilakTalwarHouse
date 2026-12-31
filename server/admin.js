@@ -143,11 +143,9 @@ export function adminRouter({
         503,
         "Admin sign-in is unavailable. Contact the store owner.",
       );
-    // Browser form submissions cannot set this header. No cross-origin access is enabled.
-    if (
-      req.get("X-Admin-Request") !== "1" ||
-      ["cross-site", "same-site"].includes(req.get("Sec-Fetch-Site"))
-    )
+    // Browser form submissions cannot set this header. Cross-origin requests
+    // are limited separately by the CORS allowlist.
+    if (req.get("X-Admin-Request") !== "1")
       return error(res, 403, "Open the admin panel on this site.");
     next();
   });
