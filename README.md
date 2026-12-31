@@ -18,9 +18,9 @@ npm run dev
 
 Open the client at http://localhost:5173. The API runs at http://localhost:5001 (health: http://localhost:5001/api/health). Vite forwards `/api` requests to the server. The client reads `client/.env`; the server reads `server/.env` and restarts when server code changes. `VITE_API_BASE_URL` points the client to the API, and `CLIENT_ORIGIN` lets the server accept that frontend origin. Keep `PORT=5001` in `server/.env` for the development proxy.
 
-Use `npm run build` and `npm start` for the Atlas-backed store. Only verified Razorpay payments can create orders. If the server lacks valid live credentials, the store stays available with online payment disabled.
+Use `npm run build` to build the separately hosted frontend. Run `npm start` from the repository root to start the API-only backend; it listens on the hosting platform's port and does not serve the frontend. The backend root returning 404 is expected; check `/api/health`. Only verified Razorpay payments can create orders. If the server lacks valid live credentials, checkout stays unavailable.
 
-For a built local store, run `npm run build` after client changes and `npm run start:local` to launch the server. It listens only on 127.0.0.1. With PORT=5001, open `http://localhost:5001/admin/#orders` and sign in with your admin credentials.
+For a built local store, run `npm run build` after client changes and `npm run start:local` to launch the API. It listens only on 127.0.0.1. With PORT=5001, open the Vite frontend at http://localhost:5173; the API is at http://localhost:5001.
 
 ## MongoDB
 
@@ -53,7 +53,7 @@ Account and product changes are recorded in `admin_audit`. Keep access logs free
 
 ## Deployment
 
-Set `MONGODB_URI`, `ADMIN_PASSWORD`, and `CLIENT_ORIGIN` in the server runtime environment. Set `VITE_API_BASE_URL` in the client build environment to the backend's public origin, or leave it empty when frontend and API share an origin. Use HTTPS, restrict the Atlas network access list and protect backups. Build with `npm run build` and start with `npm start` (or `npm run start:deploy` when loading a root `.env`). Both commands listen on all IPv4 interfaces. A runtime-only install can use `npm ci --omit=dev` with prebuilt client files.
+Set `MONGODB_URI`, `ADMIN_PASSWORD`, and `CLIENT_ORIGIN` in the backend runtime environment. Set `VITE_API_BASE_URL` in the frontend build environment to the backend's public origin. Use HTTPS, restrict the Atlas network access list and protect backups. Build the frontend with `npm run build`; set Hostinger's app root to the repository root and start command to `npm start`. The backend serves the API only; deploy `client/dist` separately as the frontend. A runtime-only backend install can use `npm ci --omit=dev`.
 
 The server ignores forwarded client IPs by default. When deployed behind a reverse proxy, set `TRUSTED_PROXIES` to its exact comma-separated IP addresses or restricted CIDRs. Restrict direct origin access and have the proxy overwrite forwarded IP headers. Check the resulting client addresses in staging. MongoDB stores short-lived shared counters for admin login, order requests and payment creation.
 

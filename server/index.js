@@ -1,5 +1,4 @@
 import { databaseClient } from "./database.js";
-import { serveStorefront } from "./static.js";
 import { createApp } from "./app.js";
 import { storeConfig } from "./config.js";
 if (process.argv.some((arg) => ["--dev", "--demo"].includes(arg)))
@@ -24,11 +23,10 @@ const app = await createApp(client.db(), config);
 const reconciliation = app.locals.reconcilePayments;
 const timer = reconciliation && setInterval(reconciliation, 60_000);
 if (reconciliation) void reconciliation();
-if (!process.argv.includes("--local")) serveStorefront(app);
 const port = Number(process.env.PORT || 5001);
 const localOnly = process.argv.includes("--local");
 const server = app.listen(port, localOnly ? "127.0.0.1" : "0.0.0.0", () =>
-  console.log("Open in browser: http://localhost:" + port),
+  console.log("Backend listening on port " + port),
 );
 async function stop() {
   clearInterval(timer);
