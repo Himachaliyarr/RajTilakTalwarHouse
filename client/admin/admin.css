@@ -571,14 +571,17 @@ dialog::backdrop {
   box-shadow: 0 28px 65px #020c1959;
 }
 .portrait {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   padding: 58px 40px 30px;
   background: #020711 url("./login-portrait.webp") center / contain no-repeat;
 }
 .portrait .brand {
+  position: absolute;
+  bottom: 56%;
   width: 230px;
 }
 .ornament {
@@ -764,7 +767,8 @@ dialog::backdrop {
     background-image: url("./login-landscape.webp");
   }
   .portrait .brand {
-    width: min(48%, 178px);
+    bottom: 64%;
+    width: min(42%, 178px);
   }
   .ornament {
     display: none;
