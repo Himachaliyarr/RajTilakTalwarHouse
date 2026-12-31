@@ -12,7 +12,7 @@ import {
 
 export async function createApp(
   db,
-  { dev = false, payment = {}, adminPassword, trustProxy = false } = {},
+  { payment = {}, adminPassword, trustProxy = false } = {},
 ) {
   const products = db.collection("products"),
     orders = db.collection("orders");
@@ -33,19 +33,10 @@ export async function createApp(
       crossOriginResourcePolicy: { policy: "cross-origin" },
       contentSecurityPolicy: {
         directives: {
-          "script-src": [
-            "'self'",
-            ...(dev ? ["'unsafe-inline'"] : []),
-            "https://checkout.razorpay.com",
-          ],
+          "script-src": ["'self'", "https://checkout.razorpay.com"],
           "frame-src": ["'self'", "https://*.razorpay.com"],
-          "connect-src": [
-            "'self'",
-            "https://*.razorpay.com",
-            ...(dev ? ["ws://127.0.0.1:*", "ws://localhost:*"] : []),
-          ],
+          "connect-src": ["'self'", "https://*.razorpay.com"],
           "img-src": ["'self'", "data:", "https://*.razorpay.com"],
-          ...(dev ? { "upgrade-insecure-requests": null } : {}),
         },
       },
     }),
@@ -63,7 +54,6 @@ export async function createApp(
     adminRouter({
       products,
       orders,
-      dev,
       password: adminPassword,
       limitRequests,
       audit: db.collection("admin_audit"),

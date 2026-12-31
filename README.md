@@ -4,21 +4,17 @@ Use Node.js 24. Install dependencies with `npm ci`.
 
 Use `npm run build` and `npm start` for the Atlas-backed store. Only verified Razorpay payments can create orders. If the server lacks valid live credentials, the store stays available with online payment disabled.
 
-For the Atlas-backed store on this PC, run `npm run build` and then `npm start -- --local`. The server listens only on 127.0.0.1. Use the configured PORT and open `/admin/#orders` with the store owner's `ADMIN_PASSWORD`. Restart after server changes and refresh open browser tabs to load the matching build.
-
-Run `npm run dev` for local Vite development on the loopback interface. This command watches backend files for changes, uses a separate local catalog and disables checkout. PORT controls the development and production ports.
+For the Atlas-backed store on this PC, run `npm run build` after client changes and `npm start` to launch the server. It listens only on 127.0.0.1. With PORT=5000, open `http://localhost:5000/admin/#orders` and sign in with `ADMIN_PASSWORD`. Restart after server changes and refresh open browser tabs to load the matching build.
 
 ## MongoDB
 
-Only `npm start` opens MONGODB_URI from the environment or the ignored .env file. If the URI omits a database name, the store uses `rtth`. The catalog is in `products` and confirmed purchases are in `orders`. Historical trial records stay in MongoDB and are excluded from admin and customer order queries.
+Both `npm start` and `npm run start:deploy` open MONGODB_URI from the environment or the ignored .env file. If the URI omits a database name, the store uses `rtth`. The catalog is in `products` and confirmed purchases are in `orders`. Historical trial records stay in MongoDB and are excluded from admin and customer order queries.
 
 If the system DNS resolver cannot resolve Atlas SRV records, MONGODB_DNS_SERVERS can specify a comma-separated list of DNS server IPs for the Node process. Restart running servers after changing .env. A failed connection stops startup.
 
-Development uses local MongoDB under `.data/dev`. First use may download a MongoDB binary. Local product edits do not sync to Atlas.
-
 ## Store admin
 
-Open `/admin/` and use the single owner's `ADMIN_PASSWORD` for production or `DEV_ADMIN_PASSWORD` for local development. Generate separate random passwords of at least 16 characters in the server environment. The admin API stays disabled without a valid password. Keep both values out of Git and client code. Restart after changes. Six failed logins per IP in 15 minutes trigger a cooldown. Sessions end after 30 minutes without admin requests, eight hours total, logout or server restart. Production needs HTTPS for the session cookie. Multiple app instances need sticky routing for admin sessions. Give each staff member a separate identity at the hosting access gateway if access is shared.
+Open `/admin/` and use the single owner's `ADMIN_PASSWORD` for the main store. Set a random password of at least 16 characters in the server environment. The admin API stays disabled without a valid password. Keep the password out of Git and client code. Restart after changes. Six failed logins per IP in 15 minutes trigger a cooldown. Sessions end after 30 minutes without admin requests, eight hours total, logout or server restart. Production needs HTTPS for the session cookie. Multiple app instances need sticky routing for admin sessions. Give each staff member a separate identity at the hosting access gateway if access is shared.
 
 - **Products** supports search, availability filters, creation, editing and confirmed deletion. Upload one JPEG, PNG or WebP per product, up to 8 MB and 50 megapixels. The server saves two optimized WebP sizes in MongoDB. No rebuild is needed. The homepage hero and collection illustrations remain separate assets.
 - Unavailable products remain visible and cannot start checkout. Deleted starter products leave a marker so they stay deleted after restart. Completed orders keep the purchased items and prices. Live payment windows retain their original prices in `payment_checkouts` for 48 hours.
@@ -37,7 +33,7 @@ Product changes are recorded in `admin_audit`. Keep access logs free of request 
 
 ## Deployment
 
-Set `MONGODB_URI` and `ADMIN_PASSWORD` in the server environment. Use HTTPS, restrict the Atlas network access list and protect backups. Build with `npm run build` and run `npm start`. A runtime-only install can use `npm ci --omit=dev` with prebuilt client files.
+Set `MONGODB_URI` and `ADMIN_PASSWORD` in the server environment. Use HTTPS, restrict the Atlas network access list and protect backups. Build with `npm run build` and run `npm run start:deploy` to listen on all IPv4 interfaces. A runtime-only install can use `npm ci --omit=dev` with prebuilt client files.
 
 The server ignores forwarded client IPs by default. When deployed behind a reverse proxy, set `TRUSTED_PROXIES` to its exact comma-separated IP addresses or restricted CIDRs. Restrict direct origin access and have the proxy overwrite forwarded IP headers. Check the resulting client addresses in staging. MongoDB stores short-lived shared counters for admin login, order requests and payment creation.
 

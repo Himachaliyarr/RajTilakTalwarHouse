@@ -49,16 +49,9 @@ function paymentSettings(env) {
   return { keyId, keySecret, webhookSecret };
 }
 
-export function storeConfig(env, dev) {
-  // Development stays isolated from production records and payments.
-  if (dev) {
-    if (env.DEV_ADMIN_PASSWORD && env.DEV_ADMIN_PASSWORD === env.ADMIN_PASSWORD)
-      throw Error("Use separate development and production admin credentials.");
-    return { dev: true, adminPassword: env.DEV_ADMIN_PASSWORD };
-  }
+export function storeConfig(env) {
   if (!env.MONGODB_URI?.trim()) throw Error("Set MONGODB_URI for production.");
   return {
-    dev: false,
     adminPassword: env.ADMIN_PASSWORD,
     trustProxy: trustedProxies(env.TRUSTED_PROXIES),
     payment: paymentSettings(env),

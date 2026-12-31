@@ -15,7 +15,6 @@ test("admin products, stock, order access and persistence", async (t) => {
   const fixture = paymentFixture();
   const options = {
     payment: fixture.payment,
-    dev: true,
     adminPassword: crypto.randomUUID(),
   };
   const app = await createApp(db, options);
@@ -86,7 +85,7 @@ test("admin products, stock, order access and persistence", async (t) => {
   assert.deepEqual(await session(), { authenticated: true });
   assert.ok(!(await page.content()).includes(options.adminPassword));
   assert.ok(
-    !(await page.evaluate(() => document.cookie)).includes("rtth_dev_admin"),
+    !(await page.evaluate(() => document.cookie)).includes("__Secure-rtth_admin"),
   );
   assert.equal(await page.locator("tbody tr").count(), 8);
   await page

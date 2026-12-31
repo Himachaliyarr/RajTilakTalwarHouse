@@ -103,13 +103,12 @@ export function adminRouter({
   products,
   orders,
   password,
-  dev,
   limitRequests,
   audit,
 }) {
   const admin = express.Router();
   const sessions = new Map();
-  const cookie = dev ? "rtth_dev_admin" : "__Secure-rtth_admin";
+  const cookie = "__Secure-rtth_admin";
   const sessionKey = (req) => {
     const token = req.headers.cookie
       ?.split(/;\s*/)
@@ -134,7 +133,7 @@ export function adminRouter({
     path: "/api/admin",
     httpOnly: true,
     sameSite: "strict",
-    secure: !dev,
+    secure: true,
   };
   admin.use((req, res, next) => {
     res.set("Cache-Control", "no-store");

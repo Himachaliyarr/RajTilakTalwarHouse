@@ -10,7 +10,7 @@ import { createApp } from "../server/app.js";
 import { storeConfig } from "../server/config.js";
 import { assetGuard, publicOrigin } from "../scripts/public-assets.mjs";
 
-test("local mode excludes live configuration and proxy trust is explicit", () => {
+test("only the main admin password is used and proxy trust is explicit", () => {
   const env = {
     MONGODB_URI: "mongodb://localhost/fixture",
     ADMIN_PASSWORD: randomUUID(),
@@ -18,12 +18,9 @@ test("local mode excludes live configuration and proxy trust is explicit", () =>
     RAZORPAY_KEY_ID: "rzp_live_public",
     RAZORPAY_KEY_SECRET: randomUUID(),
   };
-  assert.deepEqual(storeConfig(env, true), {
-    dev: true,
-    adminPassword: env.DEV_ADMIN_PASSWORD,
-  });
-  assert.equal(storeConfig(env, false).trustProxy, false);
-  assert.equal(storeConfig(env, false).payment.keyId, env.RAZORPAY_KEY_ID);
+  assert.equal(storeConfig(env).adminPassword, env.ADMIN_PASSWORD);
+  assert.equal(storeConfig(env).trustProxy, false);
+  assert.equal(storeConfig(env).payment.keyId, env.RAZORPAY_KEY_ID);
   for (const keyId of [
     "rzp_test_public",
     "rzp_live_" + env.RAZORPAY_KEY_SECRET,
@@ -32,23 +29,22 @@ test("local mode excludes live configuration and proxy trust is explicit", () =>
     "",
   ]) {
     assert.deepEqual(
-      storeConfig({ ...env, RAZORPAY_KEY_ID: keyId }, false).payment,
+      storeConfig({ ...env, RAZORPAY_KEY_ID: keyId }).payment,
       {},
     );
   }
   assert.deepEqual(
-    storeConfig({ ...env, TRUSTED_PROXIES: "127.0.0.1,::1" }, false).trustProxy,
+    storeConfig({ ...env, TRUSTED_PROXIES: "127.0.0.1,::1" }).trustProxy,
     ["127.0.0.1", "::1"],
   );
   for (const proxy of ["1", "true", "0.0.0.0/0", "::/0"])
-    assert.throws(() => storeConfig({ ...env, TRUSTED_PROXIES: proxy }, false));
-  assert.throws(() =>
-    storeConfig({ ...env, DEV_ADMIN_PASSWORD: env.ADMIN_PASSWORD }, true),
-  );
+    assert.throws(() => storeConfig({ ...env, TRUSTED_PROXIES: proxy }));
+  assert.throws(() => storeConfig({ ...env, MONGODB_URI: "" }));
   assert.equal(
-    storeConfig({ ...env, DEMO_CHECKOUT: "true" }, false).demo,
+    storeConfig({ ...env, ADMIN_PASSWORD: undefined }).adminPassword,
     undefined,
   );
+  assert.equal(storeConfig({ ...env, DEMO_CHECKOUT: "true" }).demo, undefined);
 });
 
 test("asset guard blocks private settings without logging them", () => {
@@ -335,10 +331,7 @@ test("payment recovery, admin and response boundaries", async (t) => {
     "admin always excludes historical trial purchases and disabled checkout cannot create orders",
     async () => {
       const local = client.db("legacy_tests");
-      const { post: request, url } = await start(
-        { dev: true, adminPassword },
-        local,
-      );
+      const { post: request, url } = await start({ adminPassword }, local);
       assert.deepEqual(await (await fetch(url + "/api/health")).json(), {
         status: "ok",
         checkout: "unavailable",
