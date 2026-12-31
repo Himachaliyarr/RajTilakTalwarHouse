@@ -323,8 +323,12 @@ for (const id of [
   "orders-close",
 ])
   click(id, close);
-for (const id of ["header-cart-btn", "view-bag"])
+for (const id of ["header-cart-btn"])
   click(id, () => open("cart-drawer"));
+click("view-bag", () => {
+  close();
+  checkout(cart, () => el("cart-clear-btn").click());
+});
 click("qv-add-cart", () => add(preview));
 click("cart-clear-btn", () => {
   cart = [];

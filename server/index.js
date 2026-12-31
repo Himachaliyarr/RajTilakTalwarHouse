@@ -24,7 +24,7 @@ const app = await createApp(client.db(), config);
 const reconciliation = app.locals.reconcilePayments;
 const timer = reconciliation && setInterval(reconciliation, 60_000);
 if (reconciliation) void reconciliation();
-serveStorefront(app);
+if (!process.argv.includes("--local")) serveStorefront(app);
 const port = Number(process.env.PORT || 5001);
 const localOnly = process.argv.includes("--local");
 const server = app.listen(port, localOnly ? "127.0.0.1" : "0.0.0.0", () =>

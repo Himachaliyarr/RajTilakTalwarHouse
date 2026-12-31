@@ -860,7 +860,7 @@ function App() {
             </a>
           </nav>
           <div className="utilities">
-            <a href="/" target="_blank" rel="noopener" aria-label="View store">
+            <a href="/" aria-label="View store">
               <span>View store</span>
               <ArrowUpRight />
             </a>
