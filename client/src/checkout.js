@@ -44,6 +44,7 @@ function fail(message) {
 let pending;
 export async function checkout(cart, clear) {
   if (!cart.length) return;
+  const advanceAmount = 180;
   const total = cart.reduce((sum, p) => sum + p.qty * p.price, 0);
   const items = cart.map(({ id, qty }) => ({ id, qty }));
   const submit = el("checkout-pay-btn");
@@ -58,10 +59,28 @@ export async function checkout(cart, clear) {
       money(total),
   );
   set("checkout-full-amount", money(total));
-  set("checkout-cod-balance", money(Math.max(0, total - 250)));
+  const advancePaid = Math.min(total, advanceAmount);
+  const fullAdvanceOnly = total <= advanceAmount;
+  modal.querySelector('[data-mode="advance"]').hidden = fullAdvanceOnly;
+  set(
+    "checkout-advance-title",
+    fullAdvanceOnly ? "Pay in Full Online" : "₹180 Advance + Cash on Delivery",
+  );
+  set("checkout-advance-amount", money(advancePaid) + " Now");
+  set(
+    "checkout-advance-description",
+    fullAdvanceOnly
+      ? "Order total is at or below ₹180, so pay the actual total online."
+      : "Pay ₹180 advance online via Razorpay to confirm your order. Pay remaining ",
+  );
+  el("checkout-cod-balance").hidden = fullAdvanceOnly;
+  el("checkout-advance-suffix").hidden = fullAdvanceOnly;
+  set("checkout-cod-balance", money(total - advancePaid));
   function update() {
     if (submit.disabled) return;
-    const amount = money(mode === "full" ? total : Math.min(total, 250));
+    const amount = money(
+      mode === "full" ? total : advancePaid,
+    );
     submit.textContent = pending
       ? "Retry order confirmation"
       : "Pay " + amount + " via Razorpay";

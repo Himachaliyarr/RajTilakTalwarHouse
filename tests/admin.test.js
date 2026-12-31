@@ -279,7 +279,7 @@ test("admin products, stock, order access and persistence", async (t) => {
             currency: "INR",
             order_id: "order_fixture",
             method: "card",
-            amount: 25000,
+            amount: 18000,
             status: "captured",
           }),
         },

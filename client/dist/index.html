@@ -5,9 +5,9 @@
   <meta name="description" content="Discover Indian and Japanese-inspired decorative designs by Raj Tilak Talwar House, backed by three generations of craftsmanship and in-house manufacturing.">
   <link rel="preload" as="image" href="/assets/darbar-BmKeVx2M.webp" fetchpriority="high">
   <link rel="icon" href="/rajtilak-icon.png" type="image/png">
-  <script type="module" crossorigin src="/assets/store-DVEzDhVI.js"></script>
+  <script type="module" crossorigin src="/assets/store-B__BqCwP.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/product-image-C0al1q4e.js">
-  <link rel="stylesheet" crossorigin href="/assets/store-Ccd_6bdo.css">
+  <link rel="stylesheet" crossorigin href="/assets/store-oGKFC8tC.css">
 </head>
 <body class="bg-light-surface text-light-on-surface font-body antialiased">
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" class="absolute">
@@ -738,7 +738,7 @@
                 <svg class="icon text-title-md text-light-secondary" aria-hidden="true"><use href="#icon-expand_more"/></svg>
               </summary>
               <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-sm text-pretty">
-                You can reach our team through the phone, email or WhatsApp details available on our Contact Us page.
+                You can reach our team by phone or through Instagram using the links in the footer.
               </p>
             </details>
           </div>
@@ -784,9 +784,21 @@
           <div class="pt-gutter-xs">
             <h3 class="font-label text-label-md text-elegant-gold uppercase mb-gutter-xs">Follow Us</h3>
             <div class="flex items-center gap-gutter-md">
-              <span title="Details coming soon" aria-disabled="true" aria-label="Instagram" class="text-light-on-primary-container hover:text-royal-saffron transition-colors font-label text-label-md">Instagram</span>
-              <span class="text-light-on-primary-container/40" aria-hidden="true">|</span>
-              <span title="Details coming soon" aria-disabled="true" aria-label="YouTube" class="text-light-on-primary-container hover:text-royal-saffron transition-colors font-label text-label-md">YouTube</span>
+              <span data-social="Instagram" aria-disabled="true" aria-label="Instagram" class="inline-flex items-center justify-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-royal-saffron">
+                <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
+                  <defs><linearGradient id="instagram-brand" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#feda75"/><stop offset=".35" stop-color="#fa7e1e"/><stop offset=".6" stop-color="#d62976"/><stop offset="1" stop-color="#4f5bd5"/></linearGradient></defs>
+                  <rect x="1" y="1" width="22" height="22" rx="6" fill="url(#instagram-brand)"/>
+                  <rect x="5" y="5" width="14" height="14" rx="4" fill="none" stroke="white" stroke-width="1.8"/>
+                  <circle cx="12" cy="12" r="3.3" fill="none" stroke="white" stroke-width="1.8"/>
+                  <circle cx="16.7" cy="7.5" r="1" fill="white"/>
+                </svg>
+              </span>
+              <span data-social="YouTube" aria-disabled="true" aria-label="YouTube" title="YouTube link unavailable" class="inline-flex items-center justify-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-royal-saffron">
+                <svg width="32" height="28" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x=".5" y="5" width="23" height="14" rx="4" fill="#ff0000"/>
+                  <path fill="white" d="m9.5 15.5 6.3-3.5-6.3-3.5Z"/>
+                </svg>
+              </span>
             </div>
           </div>
         </div>
@@ -798,7 +810,7 @@
           <a href="#collections" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Our Collections</a>
           <a href="#about" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">About Us</a>
           <a href="#business" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Business Enquiries</a>
-          <a href="#faq" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Contact Us</a>
+          <a href="#contact" class="font-body text-body-sm text-light-on-primary-container hover:text-on-deep-navy-blue">Contact Us</a>
         </div>
 
         <!-- Our Collections -->
@@ -826,7 +838,9 @@
         <!-- Get in Touch -->
         <div class="lg:col-span-3 flex flex-col gap-gutter-sm">
           <h3 id="contact" class="font-label text-label-md text-elegant-gold uppercase mb-gutter-xs">Get in Touch</h3>
-          <p class="font-body text-body-sm text-light-on-primary-container">Phone: [Contact Number]</p><p class="font-body text-body-sm text-light-on-primary-container">Email: [Email Address]</p><p class="font-body text-body-sm text-light-on-primary-container">Address: [Business Address]</p>
+          <p data-contact="phone" class="font-body text-body-sm text-light-on-primary-container" hidden></p>
+          <p data-contact="email" class="font-body text-body-sm text-light-on-primary-container" hidden></p>
+          <p data-contact="address" class="font-body text-body-sm text-light-on-primary-container" hidden></p>
 
 
         </div>
@@ -844,7 +858,7 @@
     <div id="quick-view-modal" role="dialog" aria-modal="true" aria-labelledby="qv-title" hidden class="fixed inset-0 z-50 flex items-center justify-center bg-deep-navy-blue/70 p-gutter-md">
       <div class="bg-light-surface-container-low border border-light-outline-variant rounded-md max-w-2xl w-full overflow-hidden grid grid-cols-1 md:grid-cols-2 shadow-xl">
         <div class="aspect-square bg-light-surface">
-          <img id="qv-img" alt="Product preview" class="w-full h-full object-cover">
+          <img id="qv-img" alt="Product preview" class="w-full h-full object-contain">
         </div>
         <div class="p-gutter-lg flex flex-col justify-between gap-gutter-md">
           <div>
@@ -912,7 +926,7 @@
             </div>
           </div>
           <p class="font-body text-body-sm text-light-on-surface-variant">
-            Pay 100% online or book with ₹250 advance via Razorpay and pay the balance on delivery.
+            Pay online in full or pay an advance via Razorpay and the balance on delivery.
           </p>
           <div class="flex items-center gap-gutter-sm">
             <button id="cart-clear-btn" type="button" class="px-gutter-md py-3 rounded-sm border border-light-outline-variant text-light-on-surface-variant font-label text-label-md hover:bg-light-surface-container transition-colors">
@@ -983,16 +997,16 @@
               </div>
             </label>
 
-            <!-- Option 2: ₹250 Advance + Cash on Delivery -->
+            <!-- Option 2: Advance + Cash on Delivery -->
             <label data-mode="advance" class="pay-mode-card cursor-pointer rounded-md border-2 border-light-outline-variant bg-light-surface p-gutter-md flex items-start gap-gutter-sm transition-colors">
               <input type="radio" name="rzp-payment-mode" value="advance" class="mt-1 text-light-primary focus:ring-0">
               <div class="flex-1">
                 <div class="flex items-center justify-between gap-gutter-sm">
-                  <span class="font-title text-title-sm text-light-primary">₹250 Advance + Cash on Delivery</span>
-                  <span class="font-title text-title-md text-light-secondary tabular-nums">₹250 Now</span>
+                  <span id="checkout-advance-title" class="font-title text-title-sm text-light-primary">₹180 Advance + Cash on Delivery</span>
+                  <span id="checkout-advance-amount" class="font-title text-title-md text-light-secondary tabular-nums">₹180 Now</span>
                 </div>
                 <p class="font-body text-body-sm text-light-on-surface-variant mt-0.5">
-                  Pay ₹250 advance online via Razorpay to confirm your order. Pay remaining <strong id="checkout-cod-balance" class="text-light-primary tabular-nums">₹0</strong> in cash on delivery.
+                  <span id="checkout-advance-description">Pay ₹180 advance online via Razorpay to confirm your order. Pay remaining </span><strong id="checkout-cod-balance" class="text-light-primary tabular-nums">₹0</strong><span id="checkout-advance-suffix"> in cash on delivery.</span>
                 </p>
               </div>
             </label>

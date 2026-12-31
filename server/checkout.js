@@ -15,6 +15,7 @@ const methods = {
 };
 const lifetime = 48 * 60 * 60;
 const minute = 60_000;
+const advanceAmount = 180;
 
 class CheckoutError extends Error {
   constructor(status, message) {
@@ -98,7 +99,7 @@ async function priceCart(products, data) {
   const total = lines.reduce((s, i) => s + i.price * i.qty, 0);
   if (data.total !== total)
     throw new CheckoutError(409, "Prices changed. Refresh your shopping bag.");
-  const paidNow = data.mode === "full" ? total : Math.min(total, 250);
+  const paidNow = data.mode === "full" ? total : Math.min(total, advanceAmount);
   return {
     _id: data.requestId,
     delivery: data.delivery,

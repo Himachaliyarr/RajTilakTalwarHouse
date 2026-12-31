@@ -924,7 +924,7 @@
             </div>
           </div>
           <p class="font-body text-body-sm text-light-on-surface-variant">
-            Pay 100% online or book with ₹250 advance via Razorpay and pay the balance on delivery.
+            Pay online in full or pay an advance via Razorpay and the balance on delivery.
           </p>
           <div class="flex items-center gap-gutter-sm">
             <button id="cart-clear-btn" type="button" class="px-gutter-md py-3 rounded-sm border border-light-outline-variant text-light-on-surface-variant font-label text-label-md hover:bg-light-surface-container transition-colors">
@@ -995,16 +995,16 @@
               </div>
             </label>
 
-            <!-- Option 2: ₹250 Advance + Cash on Delivery -->
+            <!-- Option 2: Advance + Cash on Delivery -->
             <label data-mode="advance" class="pay-mode-card cursor-pointer rounded-md border-2 border-light-outline-variant bg-light-surface p-gutter-md flex items-start gap-gutter-sm transition-colors">
               <input type="radio" name="rzp-payment-mode" value="advance" class="mt-1 text-light-primary focus:ring-0">
               <div class="flex-1">
                 <div class="flex items-center justify-between gap-gutter-sm">
-                  <span class="font-title text-title-sm text-light-primary">₹250 Advance + Cash on Delivery</span>
-                  <span class="font-title text-title-md text-light-secondary tabular-nums">₹250 Now</span>
+                  <span id="checkout-advance-title" class="font-title text-title-sm text-light-primary">₹180 Advance + Cash on Delivery</span>
+                  <span id="checkout-advance-amount" class="font-title text-title-md text-light-secondary tabular-nums">₹180 Now</span>
                 </div>
                 <p class="font-body text-body-sm text-light-on-surface-variant mt-0.5">
-                  Pay ₹250 advance online via Razorpay to confirm your order. Pay remaining <strong id="checkout-cod-balance" class="text-light-primary tabular-nums">₹0</strong> in cash on delivery.
+                  <span id="checkout-advance-description">Pay ₹180 advance online via Razorpay to confirm your order. Pay remaining </span><strong id="checkout-cod-balance" class="text-light-primary tabular-nums">₹0</strong><span id="checkout-advance-suffix"> in cash on delivery.</span>
                 </p>
               </div>
             </label>

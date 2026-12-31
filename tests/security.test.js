@@ -211,8 +211,8 @@ test("payment recovery, admin and response boundaries", async (t) => {
         [204, 204, 201],
       );
       const receipt = await results[2].json();
-      assert.equal(receipt.paidNow, 250);
-      assert.equal(receipt.codDue, 2250);
+      assert.equal(receipt.paidNow, 180);
+      assert.equal(receipt.codDue, 2320);
       assert.equal((await webhook(body)).status, 204);
       assert.equal(await db.collection("orders").countDocuments(), 1);
       const track = await post("orders/lookup", {
@@ -238,6 +238,25 @@ test("payment recovery, admin and response boundaries", async (t) => {
       assert.equal(await db.collection("orders").countDocuments(), 1);
     },
   );
+
+  await t.test("advance checkout never charges more than the order total", async () => {
+    await db.collection("products").insertOne({
+      _id: "LOW_PRICE",
+      title: "Low price fixture",
+      price: 120,
+      available: true,
+    });
+    try {
+      const open = await create({
+        ...checkout(),
+        items: [{ id: "LOW_PRICE", qty: 1 }],
+        total: 120,
+      });
+      assert.equal(open.amount, 12000);
+    } finally {
+      await db.collection("products").deleteOne({ _id: "LOW_PRICE" });
+    }
+  });
 
   await t.test(
     "a captured order survives closed checkout and server restart without a webhook",
