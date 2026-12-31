@@ -810,3 +810,117 @@ dialog::backdrop {
     transition: none !important;
   }
 }
+.loginPanel label + label {
+  margin-top: 16px;
+}
+.profileGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.accountRow,
+.photoActions,
+.access label,
+.accessToggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.avatar {
+  width: 68px;
+  height: 68px;
+  object-fit: cover;
+  border-radius: 50%;
+  background: #f8f5ef;
+  display: grid;
+  place-items: center;
+}
+.avatar svg {
+  width: 30px;
+  height: 30px;
+}
+.member {
+  padding: 18px 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 150px;
+}
+.member + .member {
+  border-top: 1px solid var(--line);
+}
+.access {
+  border: 1px solid var(--line);
+  padding: 16px;
+  border-radius: 8px;
+}
+.access legend {
+  font-weight: 700;
+  padding-inline: 6px;
+}
+.access label,
+.accessToggle {
+  min-height: 44px;
+}
+input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--navy);
+}
+.bar {
+  gap: 20px;
+}
+nav {
+  gap: 12px;
+}
+@media (max-width: 1120px) {
+  .utilities span {
+    display: none;
+  }
+  .utilities {
+    gap: 6px;
+  }
+  .utilities > * {
+    width: 44px;
+    padding: 0;
+  }
+}
+@media (max-width: 920px) {
+  .bar {
+    flex-wrap: wrap;
+    gap: 0;
+    padding-top: 12px;
+  }
+  nav {
+    width: 100%;
+    order: 3;
+    height: 60px;
+    justify-content: space-evenly;
+  }
+  .profileGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 650px) {
+  nav {
+    gap: 0;
+    height: 68px;
+  }
+  nav a {
+    flex-direction: column;
+    gap: 5px;
+    padding-inline: 2px;
+    font-size: 0.8rem;
+    text-align: center;
+  }
+  .member {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+  .accounts .heading {
+    flex-wrap: wrap;
+  }
+}

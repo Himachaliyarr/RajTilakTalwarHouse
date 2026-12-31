@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { API_BASE_URL } from "../src/api-url.js";
+import { resetSessionTimer, request, Dialog, Heading } from "./shared";
+import { Profile, Accounts } from "./accounts";
 import brandLogo from "../src/images/rajtilak-logo.webp";
 import {
   Package,
@@ -9,7 +10,8 @@ import {
   ArrowUpRight,
   Search,
   Plus,
-  X,
+  Users,
+  UserRound,
   Trash2,
   Pencil,
   ArrowRight,
@@ -26,46 +28,12 @@ import {
 import { image } from "../src/product-image";
 
 const money = (value) => "₹" + value.toLocaleString("en-IN");
-let sessionTimeout;
-function resetSessionTimer(active) {
-  clearTimeout(sessionTimeout);
-  if (active)
-    sessionTimeout = setTimeout(
-      () => window.dispatchEvent(new Event("expired")),
-      30 * 60 * 1000,
-    );
-}
 const date = (d) =>
   new Date(d).toLocaleString("en-IN", {
     dateStyle: "medium",
     timeStyle: "short",
     timeZone: "Asia/Kolkata",
   });
-async function request(path, method = "GET", body, revision) {
-  const response = await fetch(API_BASE_URL + "/api/" + path, {
-    method,
-    credentials: "include",
-    headers: {
-      "X-Admin-Request": "1",
-      ...(body ? { "Content-Type": "application/json" } : {}),
-      ...(revision ? { "If-Match": revision } : {}),
-    },
-    body: JSON.stringify(body),
-    cache: "no-store",
-  });
-  const data =
-    response.status === 204
-      ? undefined
-      : await response.json().catch(() => ({}));
-  if (!response.ok) {
-    if (response.status === 401 && path !== "admin/login")
-      window.dispatchEvent(new Event("expired"));
-    throw Error(data?.error || "Could not complete the request. Try again.");
-  }
-  if (path.startsWith("admin/"))
-    resetSessionTimer(path !== "admin/logout" && data?.authenticated !== false);
-  return data;
-}
 function Brand() {
   return (
     <img
@@ -89,8 +57,11 @@ function Login({ onLogin, notice }) {
       const field = e.currentTarget.elements.password;
       const password = field.value;
       field.value = "";
-      await request("admin/login", "POST", { password });
-      onLogin();
+      const { user } = await request("admin/login", "POST", {
+        username: e.currentTarget.elements.username.value,
+        password,
+      });
+      onLogin(user);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -112,6 +83,18 @@ function Login({ onLogin, notice }) {
           </div>
           <h1>Sign in</h1>
           <p className="muted">Manage products and view customer orders.</p>
+          <label>
+            Username or email
+            <input
+              name="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={254}
+              autoComplete="username"
+              required
+              defaultValue="admin"
+            />
+          </label>
           <label htmlFor="password">Admin password</label>
           <div className="inputIcon">
             <input
@@ -144,38 +127,6 @@ function Login({ onLogin, notice }) {
     </main>
   );
 }
-function Dialog({ title, children, close, busy, compact = false }) {
-  const ref = useRef();
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
-  return (
-    <dialog
-      className={compact ? "confirm" : ""}
-      ref={ref}
-      aria-labelledby="dialog-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) close();
-      }}
-    >
-      <div className="dialogTitle">
-        <h2 id="dialog-title">{title}</h2>
-        <button
-          className="icon"
-          aria-label="Close"
-          disabled={busy}
-          onClick={close}
-        >
-          <X />
-        </button>
-      </div>
-      {children}
-    </dialog>
-  );
-}
 function Switch({ active, onChange, label, busy }) {
   return (
     <button
@@ -192,7 +143,7 @@ function Switch({ active, onChange, label, busy }) {
     </button>
   );
 }
-function Editor({ product, categories, save, close, busy, error }) {
+function Editor({ inventory, product, categories, save, close, busy, error }) {
   const [photo, setPhoto] = useState(),
     [photoError, setPhotoError] = useState(""),
     [reading, setReading] = useState(false);
@@ -227,6 +178,10 @@ function Editor({ product, categories, save, close, busy, error }) {
       available,
       photo,
       price: Number(fields.price),
+      lengthInches: fields.lengthInches ? Number(fields.lengthInches) : null,
+      bladeThicknessMm: fields.bladeThicknessMm
+        ? Number(fields.bladeThicknessMm)
+        : null,
     });
   }
   return (
@@ -300,6 +255,32 @@ function Editor({ product, categories, save, close, busy, error }) {
               />
             </label>
           </div>
+          <div className="pair">
+            <label>
+              Overall length (inches)
+              <input
+                type="number"
+                name="lengthInches"
+                min="0.01"
+                max="1000"
+                step="0.01"
+                defaultValue={product.lengthInches ?? ""}
+                placeholder="36"
+              />
+            </label>
+            <label>
+              Blade thickness (mm)
+              <input
+                type="number"
+                name="bladeThicknessMm"
+                min="0.01"
+                max="1000"
+                step="0.01"
+                defaultValue={product.bladeThicknessMm ?? ""}
+                placeholder="4"
+              />
+            </label>
+          </div>
           <label>
             Short summary
             <textarea
@@ -329,14 +310,22 @@ function Editor({ product, categories, save, close, busy, error }) {
               placeholder="Defaults to product name"
             />
           </label>
-          <div className="spread">
-            <strong>Store availability</strong>
-            <Switch
-              label="Store availability"
-              active={available}
-              onChange={() => setAvailable(!available)}
-            />
-          </div>
+          {inventory ? (
+            <div className="spread">
+              <strong>Store availability</strong>
+              <Switch
+                label="Store availability"
+                active={available}
+                onChange={() => setAvailable(!available)}
+              />
+            </div>
+          ) : (
+            !editing && (
+              <p className="muted">
+                New products stay unavailable until inventory is enabled.
+              </p>
+            )
+          )}
         </div>
         <div className="dialogActions">
           {error && <p role="alert">{error}</p>}
@@ -366,17 +355,6 @@ function SearchBox({ value, set, placeholder }) {
     </div>
   );
 }
-function Heading({ title, children }) {
-  return (
-    <div className="heading spread">
-      <div>
-        <div className="eyebrow">Store admin</div>
-        <h1>{title}</h1>
-      </div>
-      {children}
-    </div>
-  );
-}
 function Reload({ onClick, busy }) {
   return (
     <button
@@ -390,7 +368,7 @@ function Reload({ onClick, busy }) {
     </button>
   );
 }
-function Products({ notify }) {
+function Products({ notify, edit, inventory }) {
   const [products, setProducts] = useState([]),
     [filter, setFilter] = useState("All"),
     [search, setSearch] = useState(""),
@@ -475,14 +453,16 @@ function Products({ notify }) {
   return (
     <>
       <Heading title="Products">
-        <button
-          className="primary"
-          disabled={busy || loading}
-          onClick={() => display("edit")}
-        >
-          <Plus />
-          Add product
-        </button>
+        {edit && (
+          <button
+            className="primary"
+            disabled={busy || loading}
+            onClick={() => display("edit")}
+          >
+            <Plus />
+            Add product
+          </button>
+        )}
       </Heading>
       <section className="panel">
         <div className="toolbar">
@@ -520,7 +500,7 @@ function Products({ notify }) {
                 <th>Category</th>
                 <th>Price</th>
                 <th>Availability</th>
-                <th>Actions</th>
+                {edit && <th>Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -541,34 +521,36 @@ function Products({ notify }) {
                     <Switch
                       label={"Availability for " + p.title}
                       active={p.available !== false}
-                      busy={busy || loading}
+                      busy={!inventory || busy || loading}
                       onChange={() =>
                         change(p, "PATCH", { available: p.available === false })
                       }
                     />
                   </td>
-                  <td className="actions">
-                    <div>
-                      <button
-                        aria-label={"Edit " + p.title}
-                        title="Edit"
-                        disabled={busy || loading}
-                        className="icon"
-                        onClick={() => display("edit", p)}
-                      >
-                        <Pencil />
-                      </button>
-                      <button
-                        className="icon danger"
-                        aria-label={"Delete " + p.title}
-                        title="Delete"
-                        disabled={busy || loading}
-                        onClick={() => display("delete", p)}
-                      >
-                        <Trash2 />
-                      </button>
-                    </div>
-                  </td>
+                  {edit && (
+                    <td className="actions">
+                      <div>
+                        <button
+                          aria-label={"Edit " + p.title}
+                          title="Edit"
+                          disabled={busy || loading}
+                          className="icon"
+                          onClick={() => display("edit", p)}
+                        >
+                          <Pencil />
+                        </button>
+                        <button
+                          className="icon danger"
+                          aria-label={"Delete " + p.title}
+                          title="Delete"
+                          disabled={busy || loading}
+                          onClick={() => display("delete", p)}
+                        >
+                          <Trash2 />
+                        </button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -577,6 +559,7 @@ function Products({ notify }) {
       </section>
       {panel?.action === "edit" && (
         <Editor
+          inventory={inventory}
           product={selected}
           categories={[
             ...new Set([
@@ -795,21 +778,18 @@ function Orders() {
 function App() {
   const [signed, setSigned] = useState(null),
     [notice, notify] = useState(""),
-    [view, setView] = useState(
-      location.hash === "#orders" ? "orders" : "products",
-    );
+    [requested, setView] = useState(location.hash.slice(1));
   useEffect(() => {
     const expire = () => {
       resetSessionTimer(false);
       setSigned(false);
       notify("Your session ended. Sign in again.");
     };
-    const navigate = () =>
-      setView(location.hash === "#orders" ? "orders" : "products");
+    const navigate = () => setView(location.hash.slice(1));
     window.addEventListener("expired", expire);
     window.addEventListener("hashchange", navigate);
     request("admin/session")
-      .then(({ authenticated }) => setSigned(authenticated === true))
+      .then(({ user }) => setSigned(user || false))
       .catch((e) => {
         notify(e.message);
         setSigned(false);
@@ -844,32 +824,39 @@ function App() {
     return (
       <Login
         notice={notice}
-        onLogin={() => {
+        onLogin={(user) => {
           notify("");
-          setSigned(true);
+          setSigned(user);
         }}
       />
     );
+  const edit = signed.permissions.includes("products"),
+    inventory = signed.permissions.includes("inventory");
+  const tabs = [
+    ...(edit || inventory ? [["products", "Products", Package]] : []),
+    ...(signed.permissions.includes("orders")
+      ? [["orders", "Orders", ClipboardList]]
+      : []),
+    ["profile", "My Profile", UserRound],
+    ...(signed.superAdmin ? [["admins", "Manage Admins", Users]] : []),
+  ];
+  const view = tabs.some(([key]) => key === requested) ? requested : tabs[0][0];
   return (
     <>
       <header>
         <div className="wrap bar">
           <Brand />
           <nav>
-            <a
-              href="#products"
-              aria-current={view === "products" ? "page" : undefined}
-            >
-              <Package />
-              Products
-            </a>
-            <a
-              href="#orders"
-              aria-current={view === "orders" ? "page" : undefined}
-            >
-              <ClipboardList />
-              Orders
-            </a>
+            {tabs.map(([key, label, Icon]) => (
+              <a
+                key={key}
+                href={"#" + key}
+                aria-current={view === key ? "page" : undefined}
+              >
+                <Icon />
+                {label}
+              </a>
+            ))}
           </nav>
           <div className="utilities">
             <a href="/" aria-label="View store">
@@ -884,7 +871,14 @@ function App() {
         </div>
       </header>
       <main className="wrap">
-        {view === "products" ? <Products notify={notify} /> : <Orders />}
+        {view === "products" && (
+          <Products notify={notify} edit={edit} inventory={inventory} />
+        )}
+        {view === "orders" && <Orders />}
+        {view === "profile" && (
+          <Profile user={signed} update={setSigned} notify={notify} />
+        )}
+        {view === "admins" && <Accounts notify={notify} />}
       </main>
       {notice && (
         <div className="toast" role="status">

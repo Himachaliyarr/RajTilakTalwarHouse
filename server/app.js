@@ -1,3 +1,4 @@
+import { prepareAccounts } from "./accounts.js";
 import express from "express";
 import { createLimiter } from "./limits.js";
 import { checkoutRouter } from "./checkout.js";
@@ -26,6 +27,21 @@ export async function createApp(
       },
     })),
   );
+  // Backfill older catalogs once. An explicitly cleared measurement stays null.
+  await products.bulkWrite(
+    catalog.flatMap((product) =>
+      ["lengthInches", "bladeThicknessMm"].map((field) => ({
+        updateOne: {
+          filter: {
+            _id: product.id,
+            ...activeProduct,
+            [field]: { $exists: false },
+          },
+          update: { $set: { [field]: product[field] } },
+        },
+      })),
+    ),
+  );
   const app = express();
   app.disable("x-powered-by");
   app.use((req, res, next) => {
@@ -42,7 +58,10 @@ export async function createApp(
         "Access-Control-Allow-Headers",
         "Content-Type, X-Admin-Request, If-Match",
       );
-      res.set("Access-Control-Allow-Methods", "GET,POST,PATCH,DELETE,OPTIONS");
+      res.set(
+        "Access-Control-Allow-Methods",
+        "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+      );
     }
     if (req.method === "OPTIONS" && origin) return res.sendStatus(204);
     next();
@@ -71,6 +90,7 @@ export async function createApp(
   api.use(
     "/admin",
     adminRouter({
+      accounts: await prepareAccounts(db, adminPassword),
       products,
       orders,
       password: adminPassword,

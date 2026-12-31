@@ -102,12 +102,19 @@ function renderBag() {
     )),
   );
 }
+function dimensions(p) {
+  return [
+    p.lengthInches && "Length " + p.lengthInches + " inch",
+    p.bladeThicknessMm && "Blade thickness " + p.bladeThicknessMm + " mm",
+  ].filter(Boolean).join(" · ");
+}
 function view(p) {
   preview = p;
   el("qv-img").src = image(p, true);
   el("qv-img").alt = p.alt;
   set("qv-title", p.title);
   set("qv-price", money(p.price));
+  set("qv-dimensions", dimensions(p));
   set("qv-desc", p.description);
   el("qv-add-cart").disabled = p.available === false;
   set("qv-add-cart", p.available === false ? "Unavailable" : "Add to Cart");
@@ -158,6 +165,11 @@ function Product({ p, liked }) {
           <p className="font-title text-title-md text-light-primary tabular-nums">
             {money(p.price)}
           </p>
+          {dimensions(p) && (
+            <p className="font-label text-label-md text-light-primary tabular-nums">
+              {dimensions(p)}
+            </p>
+          )}
           <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
             {p.summary}
           </p>
@@ -193,6 +205,7 @@ function renderProducts() {
       p.title,
       p.category,
       p.summary,
+      dimensions(p),
       p.description,
       p.alt,
       p.id === "DSC08624" ? "Japanese Katana" : "",

@@ -1,10 +1,12 @@
-import express from "express";
 import {
-  createHash,
-  randomBytes,
-  randomUUID,
-  timingSafeEqual,
-} from "node:crypto";
+  accountRoutes,
+  loginAccount,
+  identity,
+  permit,
+  validPassword,
+} from "./accounts.js";
+import express from "express";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import sharp from "sharp";
 import catalog from "./catalog.json" with { type: "json" };
 
@@ -22,6 +24,8 @@ export const productFields = {
   title: 1,
   category: 1,
   price: 1,
+  lengthInches: 1,
+  bladeThicknessMm: 1,
   summary: 1,
   description: 1,
   alt: 1,
@@ -89,6 +93,16 @@ function productData(body) {
     if (!value || value.length > limit) return null;
     values[key] = value;
   }
+  for (const field of ["lengthInches", "bladeThicknessMm"]) {
+    const value = body[field];
+    if (value === undefined) continue;
+    if (
+      value !== null &&
+      (!Number.isFinite(value) || value <= 0 || value > 1000)
+    )
+      return null;
+    values[field] = value;
+  }
   if (
     !Number.isSafeInteger(body.price) ||
     body.price < 1 ||
@@ -100,6 +114,7 @@ function productData(body) {
 }
 
 export function adminRouter({
+  accounts,
   products,
   orders,
   password,
@@ -116,13 +131,16 @@ export function adminRouter({
       ?.slice(cookie.length + 1);
     return token && digest(token).toString("hex");
   };
-  async function record(action, productId) {
+  async function record(res, action, targetId) {
     // Record changes without customer details, passwords or session identifiers.
     try {
       await audit.insertOne({
-        actor: "owner",
+        actor: res.locals.account._id,
         action,
-        productId,
+        ...(action.startsWith("admin-") ||
+        ["profile", "password"].includes(action)
+          ? { accountId: targetId }
+          : { productId: targetId }),
         at: new Date(),
       });
     } catch {
@@ -137,7 +155,7 @@ export function adminRouter({
   };
   admin.use((req, res, next) => {
     res.set("Cache-Control", "no-store");
-    if (!password || password.length < 16)
+    if (!validPassword(password))
       return error(
         res,
         503,
@@ -152,29 +170,27 @@ export function adminRouter({
   admin.post(
     "/login",
     limitRequests("admin-login", 6, 15 * 60 * 1000, true),
-    express.json({ limit: "2kb" }),
-    (req, res) => {
-      const input = req.body?.password;
-      if (
-        typeof input !== "string" ||
-        !timingSafeEqual(digest(input), digest(password))
-      )
-        return error(res, 401, "Incorrect password.");
+    express.json({ limit: "16kb" }),
+    async (req, res) => {
+      const account = await loginAccount(accounts, req.body, password);
+      if (!account) return error(res, 401, "Incorrect username or password.");
       const now = Date.now();
       sessions.delete(sessionKey(req));
       for (const [key, session] of sessions)
         if (session.idle <= now || session.until <= now) sessions.delete(key);
       const token = randomBytes(32).toString("hex");
       sessions.set(digest(token).toString("hex"), {
+        id: account._id,
+        version: account.version,
         idle: now + idleTTL,
         until: now + sessionTTL,
       });
       res
         .cookie(cookie, token, { ...options, maxAge: sessionTTL })
-        .json({ ok: true });
+        .json(identity(account));
     },
   );
-  function currentSession(req) {
+  async function currentSession(req, res) {
     const token = sessionKey(req);
     const session = sessions.get(token);
     const now = Date.now();
@@ -182,15 +198,29 @@ export function adminRouter({
       sessions.delete(token);
       return null;
     }
+    const account = await accounts.findOne({
+      _id: session.id,
+      version: session.version,
+      enabled: true,
+    });
+    if (!account) {
+      sessions.delete(token);
+      return null;
+    }
+    res.locals.account = account;
     session.idle = now + idleTTL;
     return token;
   }
   // A signed-out visitor can load the login form without an authentication error.
-  admin.get("/session", (req, res) => {
-    res.json({ authenticated: Boolean(currentSession(req)) });
+  admin.get("/session", async (req, res) => {
+    res.json(
+      (await currentSession(req, res))
+        ? { authenticated: true, ...identity(res.locals.account) }
+        : { authenticated: false },
+    );
   });
-  admin.use((req, res, next) => {
-    const token = currentSession(req);
+  admin.use(async (req, res, next) => {
+    const token = await currentSession(req, res);
     if (!token) return error(res, 401, "Please sign in to continue.");
     res.locals.token = token;
     next();
@@ -199,6 +229,8 @@ export function adminRouter({
     sessions.delete(res.locals.token);
     res.clearCookie(cookie, options).sendStatus(204);
   });
+  accountRoutes(admin, { accounts, password, limitRequests, record, sessions });
+  admin.use("/orders", permit("orders"));
   // Older clients can still page through orders. Keep search terms in POST bodies.
   admin.get("/orders", listOrders);
   admin.post("/orders", express.json({ limit: "2kb" }), listOrders);
@@ -269,8 +301,12 @@ export function adminRouter({
       return error(
         res,
         400,
-        "Check the product details, price and availability.",
+        "Check the product details, dimensions, price and availability.",
       );
+    if (!res.locals.account.permissions.includes("inventory")) {
+      if (req.params.id) delete fields.available;
+      else fields.available = false;
+    }
     if (req.body.photo !== undefined) {
       try {
         Object.assign(fields, await photos(req.body.photo));
@@ -297,14 +333,15 @@ export function adminRouter({
       const result = await products.updateOne(target(req), { $set: fields });
       if (!result.matchedCount) return conflict(res);
     }
-    await record(req.params.id ? "update" : "create", id);
+    await record(res, req.params.id ? "update" : "create", id);
     res.status(req.params.id ? 200 : 201).json({ id });
   }
   const json = express.json({ limit: "11mb" });
-  admin.post("/products", json, save);
-  admin.put("/products/:id", json, save);
+  admin.post("/products", permit("products"), json, save);
+  admin.put("/products/:id", permit("products"), json, save);
   admin.patch(
     "/products/:id",
+    permit("inventory"),
     express.json({ limit: "1kb" }),
     async (req, res) => {
       if (typeof req.body?.available !== "boolean")
@@ -314,20 +351,21 @@ export function adminRouter({
       });
       if (!result.matchedCount) return conflict(res);
       await record(
+        res,
         req.body.available ? "available" : "unavailable",
         req.params.id,
       );
       res.sendStatus(204);
     },
   );
-  admin.delete("/products/:id", async (req, res) => {
+  admin.delete("/products/:id", permit("products"), async (req, res) => {
     // Keep only the key of a deleted starter item so startup cannot seed it again.
     const seeded = catalog.some((p) => p.id === req.params.id);
     const removed = seeded
       ? (await products.replaceOne(target(req), { deleted: true })).matchedCount
       : (await products.deleteOne(target(req))).deletedCount;
     if (!removed) return conflict(res);
-    await record("delete", req.params.id);
+    await record(res, "delete", req.params.id);
     res.sendStatus(204);
   });
   return admin;

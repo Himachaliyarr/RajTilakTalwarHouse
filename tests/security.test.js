@@ -322,7 +322,10 @@ test("payment recovery, admin and response boundaries", async (t) => {
       const cookie = login.headers.get("set-cookie");
       for (const attr of ["HttpOnly", "SameSite=Strict", "Secure"])
         assert.ok(cookie.includes(attr));
-      assert.deepEqual(await login.json(), { ok: true });
+      const { user } = await login.json();
+      assert.equal(user.superAdmin, true);
+      assert.equal(user.username, "admin");
+      assert.ok(!("hash" in user));
       for (let i = 0; i < 6; i++)
         assert.equal(
           (await post("admin/login", { password: "invalid" }, headers)).status,

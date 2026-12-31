@@ -20,7 +20,7 @@ Open the client at http://localhost:5173. The API runs at http://localhost:5001 
 
 Use `npm run build` and `npm start` for the Atlas-backed store. Only verified Razorpay payments can create orders. If the server lacks valid live credentials, the store stays available with online payment disabled.
 
-For a built local store, run `npm run build` after client changes and `npm start` to launch the server. It listens only on 127.0.0.1. With PORT=5001, open `http://localhost:5001/admin/#orders` and sign in with `ADMIN_PASSWORD`.
+For a built local store, run `npm run build` after client changes and `npm start` to launch the server. It listens only on 127.0.0.1. With PORT=5001, open `http://localhost:5001/admin/#orders` and sign in with your admin credentials.
 
 ## MongoDB
 
@@ -30,13 +30,17 @@ If the system DNS resolver cannot resolve Atlas SRV records, MONGODB_DNS_SERVERS
 
 ## Store admin
 
-Open `/admin/` and use the single owner's `ADMIN_PASSWORD` for the main store. Set a random password of at least 16 characters in the server environment. The admin API stays disabled without a valid password. Keep the password out of Git and client code. Restart after changes. Six failed logins per IP in 15 minutes trigger a cooldown. Sessions end after 30 minutes without admin requests, eight hours total, logout or server restart. Production needs HTTPS for the session cookie. Multiple app instances need sticky routing for admin sessions. Give each staff member a separate identity at the hosting access gateway if access is shared.
+Open `/admin/` as Super Admin with the initial username `admin` and the existing `ADMIN_PASSWORD`. Choose a long, unique password in the server environment. The admin API stays disabled without a valid password. Keep the password out of Git and client code. Restart after changes. Six failed logins per IP in 15 minutes trigger a cooldown. Sessions end after 30 minutes without admin requests, eight hours total, logout or server restart. Production needs HTTPS for the session cookie. Multiple app instances need sticky routing for admin sessions.
+
+- **My Profile** lets each admin edit their own name, username, email, mobile and profile photo. The contact email is separate from the login username. Password changes require the current password and end other sessions. After the owner changes their password, only the personal password works. Keep a valid server setting to enable the API. Changing the environment variable alone will no longer reset the owner password.
+- **Manage Admins** is available only to the Super Admin. Create staff accounts with unique usernames (including email addresses) and nonblank passwords. Grant Products for catalog changes, Inventory for availability and Orders for customer order details. Staff without permissions can only edit their profile. Products created without Inventory permission start unavailable. Saving access settings, resetting passwords, disabling or deleting staff invalidates their sessions.
+- MongoDB stores profiles and salted scrypt password hashes in `admin_accounts`. Back up this collection with the store.
 
 - **Products** supports search, availability filters, creation, editing and confirmed deletion. Upload one JPEG, PNG or WebP per product, up to 8 MB and 50 megapixels. The server saves two optimized WebP sizes in MongoDB. No rebuild is needed. The homepage hero and collection illustrations remain separate assets.
 - Unavailable products remain visible and cannot start checkout. Deleted starter products leave a marker so they stay deleted after restart. Completed orders keep the purchased items and prices. Live payment windows retain their original prices in `payment_checkouts` for 48 hours.
 - **Orders** shows the delivery address, phone, item quantities, payment reference, amounts paid and due. Search by order ID, customer name, phone or payment ID. The order view is read-only.
 
-Product changes are recorded in `admin_audit`. Keep access logs free of request bodies, cookies and authorization headers. Search uses a POST body. Set appropriate retention for confirmed orders, audit records and backups.
+Account and product changes are recorded in `admin_audit`. Keep access logs free of request bodies, cookies and authorization headers. Search uses a POST body. Set appropriate retention for confirmed orders, audit records and backups.
 
 ## Storefront
 

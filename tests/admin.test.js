@@ -37,6 +37,12 @@ test("admin products, stock, order access and persistence", async (t) => {
   const headers = { "X-Admin-Request": "1" };
   const orders = url + "/api/admin/orders";
   const products = async () => (await fetch(url + "/api/products")).json();
+  const starter = await products();
+  assert.equal(starter.length, 8);
+  for (const p of starter) {
+    assert.equal(p.lengthInches, p.id === "DSC08567" ? 42 : 36);
+    assert.equal(p.bladeThicknessMm, 4);
+  }
   const entry = async () =>
     (await products()).find((p) => p.title === "Admin sample");
   const shot = async (name) => {
@@ -72,7 +78,7 @@ test("admin products, stock, order access and persistence", async (t) => {
   assert.equal(await page.getAttribute("#password", "type"), "password");
   assert.equal(
     await page.getByRole("button", { name: /show password/i }).count(),
-    0,
+    1,
   );
   await shot("signin");
   await page.fill("#password", "wrong");
@@ -82,10 +88,14 @@ test("admin products, stock, order access and persistence", async (t) => {
   await page.fill("#password", options.adminPassword);
   await page.click("button.primary");
   await page.waitForSelector("tbody tr");
-  assert.deepEqual(await session(), { authenticated: true });
+  const active = await session();
+  assert.equal(active.authenticated, true);
+  assert.equal(active.user.superAdmin, true);
   assert.ok(!(await page.content()).includes(options.adminPassword));
   assert.ok(
-    !(await page.evaluate(() => document.cookie)).includes("__Secure-rtth_admin"),
+    !(await page.evaluate(() => document.cookie)).includes(
+      "__Secure-rtth_admin",
+    ),
   );
   assert.equal(await page.locator("tbody tr").count(), 8);
   await page
@@ -128,6 +138,8 @@ test("admin products, stock, order access and persistence", async (t) => {
   for (const [name, value] of Object.entries({
     title: "Admin sample",
     price: "1250",
+    lengthInches: "35.5",
+    bladeThicknessMm: "4",
     category: "Japanese Katana",
     description: "Testing details",
     summary: "Handmade",
@@ -141,6 +153,8 @@ test("admin products, stock, order access and persistence", async (t) => {
   assert.ok(product.photoId);
   assert.equal(product.photoLarge, undefined);
   assert.equal(product.price, 1250);
+  assert.equal(product.lengthInches, 35.5);
+  assert.equal(product.bladeThicknessMm, 4);
   const img = page.locator(".identity img").first();
   await img.evaluate((i) => i.decode());
   assert.match(await img.getAttribute("src"), /\/photos\//);
@@ -151,6 +165,7 @@ test("admin products, stock, order access and persistence", async (t) => {
     .locator("input[type=file]")
     .setInputFiles("client/src/images/DSC08581.webp");
   await dialog.locator("input[name=price]").fill("1500");
+  await dialog.locator("input[name=bladeThicknessMm]").fill("4.5");
   await dialog.locator(".primary").click();
   await page.getByText("₹1,500").first().waitFor();
   await page.waitForFunction(
@@ -191,10 +206,18 @@ test("admin products, stock, order access and persistence", async (t) => {
   await page.locator("tbody tr:first-child [aria-checked=false]").waitFor();
   assert.equal((await post()).status(), 409);
   const shop = await browser.newPage();
+  await shop.setViewportSize({ width: 375, height: 812 });
   await shop.goto(url);
   await shop.waitForSelector(".add-to-cart-btn:disabled");
   assert.ok(await shop.locator(".add-to-cart-btn").first().isDisabled());
+  const specs = "Length 35.5 inch · Blade thickness 4.5 mm";
+  assert.ok(
+    (await shop.locator("#products article").first().innerText()).includes(
+      specs,
+    ),
+  );
   await shop.locator(".quick-view-btn").first().click();
+  assert.equal(await shop.locator("#qv-dimensions").textContent(), specs);
   assert.ok(await shop.locator("#qv-add-cart").isDisabled());
   await shop.close();
   await page.getByRole("button", { name: "Delete Admin sample" }).click();
@@ -226,7 +249,11 @@ test("admin products, stock, order access and persistence", async (t) => {
   assert.equal(request.postDataJSON().q, order.phone);
   await page.getByRole("button", { name: "View", exact: true }).click();
   await dialog.getByText("Admin sample", { exact: false }).waitFor();
-  assert.match(await dialog.innerText(), /₹1,250/);
+  assert.ok(
+    (await dialog.innerText()).includes(
+      "₹" + order.total.toLocaleString("en-IN"),
+    ),
+  );
   await shot("receipt");
   await page.keyboard.press("Escape");
   assert.equal(
@@ -243,7 +270,16 @@ test("admin products, stock, order access and persistence", async (t) => {
     ).status(),
     204,
   );
+  await db
+    .collection("products")
+    .updateOne(
+      { _id: "DSC08581" },
+      { $unset: { lengthInches: 1 }, $set: { bladeThicknessMm: 5 } },
+    );
   await createApp(db, options);
+  const restored = (await products()).find((p) => p.id === "DSC08581");
+  assert.equal(restored.lengthInches, 36);
+  assert.equal(restored.bladeThicknessMm, 5);
   assert.equal((await products()).length, 7);
   const audit = await db.collection("admin_audit").find().toArray();
   assert.deepEqual(

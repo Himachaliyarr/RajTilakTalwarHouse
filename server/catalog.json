@@ -5,6 +5,8 @@
     "alt": "Chhatrapati Shivaji Maharaj Hand-Painted Talwar",
     "title": "Hand-Painted Heritage Talwar",
     "price": 2500,
+    "lengthInches": 42,
+    "bladeThicknessMm": 4,
     "description": "Ornate hand-painted portrait scabbard inspired by Chhatrapati Shivaji Maharaj, paired with an engraved brass hilt and crimson tassel. Non-functional decorative replica.",
     "category": "Chhatrapati Shivaji Maharaj",
     "summary": "Ornate hand-painted portrait scabbard with engraved brass hilt and crimson tassel."
@@ -15,6 +17,8 @@
     "alt": "Royal Maroon and Gold Lattice Maratha Talwar",
     "title": "Royal Maroon & Gold Lattice Talwar",
     "price": 1700,
+    "lengthInches": 36,
+    "bladeThicknessMm": 4,
     "description": "Traditional Maratha Talwar finished in deep maroon velvet with intricate gold and silver latticework, ornate medallions, and matching brass display stand.",
     "category": "Maratha Talwar",
     "summary": "Maroon velvet scabbard with gold-and-silver diamond latticework and brass stand."
@@ -25,6 +29,8 @@
     "alt": "Imperial Maroon Velvet Khanda Talwar",
     "title": "Imperial Maroon Khanda Talwar",
     "price": 2500,
+    "lengthInches": 36,
+    "bladeThicknessMm": 4,
     "description": "Classic straight Khanda Talwar in deep maroon velvet with embossed brass locket, center band, and chape. Designed exclusively for ceremonial and wall display.",
     "category": "Khanda Talwar",
     "summary": "Straight ceremonial Khanda profile in deep maroon velvet with engraved brass mounts."
@@ -35,6 +41,8 @@
     "alt": "Emerald Velvet and Brass Maratha Talwar",
     "title": "Emerald Velvet & Brass Talwar",
     "price": 2500,
+    "lengthInches": 36,
+    "bladeThicknessMm": 4,
     "description": "Curved Maratha Talwar dressed in rich emerald velvet with golden central piping, ornate brass mounts, and a solid brass tabletop stand.",
     "category": "Maratha Talwar",
     "summary": "Forest-green velvet scabbard with gold piping, carved brass fittings, and stand."
@@ -45,6 +53,8 @@
     "alt": "Obsidian Velvet and Gold Piped Talwar",
     "title": "Obsidian Velvet & Gold Piped Talwar",
     "price": 2500,
+    "lengthInches": 36,
+    "bladeThicknessMm": 4,
     "description": "Jet-black velvet scabbard with gold central piping, engraved brass knuckle-guard hilt, crimson tassel, and matching display stand.",
     "category": "Maratha Talwar",
     "summary": "Jet-black velvet scabbard accented with gold trim, crimson tassel, and brass hilt."
@@ -55,6 +65,8 @@
     "alt": "Classic Black and Crimson Braided Talwar",
     "title": "Black & Crimson Braided Talwar",
     "price": 1500,
+    "lengthInches": 36,
+    "bladeThicknessMm": 4,
     "description": "Minimalist black velvet scabbard adorned with traditional gold and crimson braided bands, paired with a sculpted brass knuckle-guard hilt.",
     "category": "Signature Series",
     "summary": "Sleek black velvet scabbard with dual gold-and-red braided trim and brass guard."
@@ -65,6 +77,8 @@
     "alt": "Heritage Tan Leather and Engraved Brass Talwar",
     "title": "Tan Leather & Brass Talwar",
     "price": 2700,
+    "lengthInches": 36,
+    "bladeThicknessMm": 4,
     "description": "Warm tan leather scabbard paired with floral-engraved brass locket and chape, red tassel, and traditional knuckle-guard handle.",
     "category": "Maratha Talwar",
     "summary": "Hand-finished tan leather scabbard with deeply engraved brass chape and locket."
@@ -75,6 +89,8 @@
     "alt": "Crimson Velvet Ceremonial Maratha Talwar",
     "title": "Crimson Velvet Maratha Talwar",
     "price": 2500,
+    "lengthInches": 36,
+    "bladeThicknessMm": 4,
     "description": "Vibrant crimson velvet scabbard with gold piping, embossed brass mounts, crimson tassel, and traditional Maratha brass hilt.",
     "category": "Ceremonial Edition",
     "summary": "Vibrant crimson velvet scabbard with gold central piping and ornate brass hilt."
