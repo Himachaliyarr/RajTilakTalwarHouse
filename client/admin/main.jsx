@@ -20,6 +20,8 @@ import {
   ChevronLeft,
   LockKeyhole,
   ShoppingBag,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { image } from "../src/product-image";
 
@@ -77,7 +79,8 @@ function Brand() {
 }
 function Login({ onLogin, notice }) {
   const [error, setError] = useState(notice),
-    [waiting, wait] = useState(false);
+    [waiting, wait] = useState(false),
+    [showPassword, setShowPassword] = useState(false);
   async function submit(e) {
     e.preventDefault();
     wait(true);
@@ -116,8 +119,17 @@ function Login({ onLogin, notice }) {
               name="password"
               autoComplete="current-password"
               required
-              type="password"
+              type={showPassword ? "text" : "password"}
             />
+            <button
+              type="button"
+              className="passwordToggle"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((visible) => !visible)}
+            >
+              {showPassword ? <EyeOff /> : <Eye />}
+            </button>
           </div>
           {error && <p role="alert">{error}</p>}
           <button className="primary" disabled={waiting}>
