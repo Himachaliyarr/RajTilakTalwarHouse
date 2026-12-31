@@ -2,13 +2,29 @@
 
 Use Node.js 24. Install dependencies with `npm ci`.
 
+## Local development
+
+From the project root, run `npm ci` once. Start each app in its own terminal:
+
+```sh
+cd client
+npm run dev
+```
+
+```sh
+cd server
+npm run dev
+```
+
+Open the client at http://localhost:5173. The API runs at http://localhost:5001 (health: http://localhost:5001/api/health). Vite forwards `/api` requests to the server. The client reads `client/.env`; the server reads `server/.env` and restarts when server code changes. Keep `PORT=5001` in `server/.env` for the development proxy.
+
 Use `npm run build` and `npm start` for the Atlas-backed store. Only verified Razorpay payments can create orders. If the server lacks valid live credentials, the store stays available with online payment disabled.
 
-For the Atlas-backed store on this PC, run `npm run build` after client changes and `npm start` to launch the server. It listens only on 127.0.0.1. With PORT=5000, open `http://localhost:5000/admin/#orders` and sign in with `ADMIN_PASSWORD`. Restart after server changes and refresh open browser tabs to load the matching build.
+For a built local store, run `npm run build` after client changes and `npm start` to launch the server. It listens only on 127.0.0.1. With PORT=5001, open `http://localhost:5001/admin/#orders` and sign in with `ADMIN_PASSWORD`.
 
 ## MongoDB
 
-Both `npm start` and `npm run start:deploy` open MONGODB_URI from the environment or the ignored .env file. If the URI omits a database name, the store uses `rtth`. The catalog is in `products` and confirmed purchases are in `orders`. Historical trial records stay in MongoDB and are excluded from admin and customer order queries.
+`npm start` reads the ignored `server/.env`; `npm run start:deploy` reads the deployment environment. If the URI omits a database name, the store uses `rtth`. The catalog is in `products` and confirmed purchases are in `orders`. Historical trial records stay in MongoDB and are excluded from admin and customer order queries.
 
 If the system DNS resolver cannot resolve Atlas SRV records, MONGODB_DNS_SERVERS can specify a comma-separated list of DNS server IPs for the Node process. Restart running servers after changing .env. A failed connection stops startup.
 

@@ -4,7 +4,9 @@ import { parseEnv } from "node:util";
 
 // Keep private values out of diagnostics, including failed builds.
 export function assetGuard() {
-  const env = existsSync(".env") ? parseEnv(readFileSync(".env", "utf8")) : {};
+  const envs = [".env", "server/.env"].map((path) =>
+    existsSync(path) ? parseEnv(readFileSync(path, "utf8")) : {},
+  );
   const secrets = [
     "MONGODB_URI",
     "ADMIN_PASSWORD",
@@ -12,7 +14,7 @@ export function assetGuard() {
     "RAZORPAY_KEY_SECRET",
     "RAZORPAY_WEBHOOK_SECRET",
   ]
-    .flatMap((key) => [env[key], process.env[key]])
+    .flatMap((key) => [...envs.map((env) => env[key]), process.env[key]])
     .filter(Boolean);
   function check(bytes) {
     if (

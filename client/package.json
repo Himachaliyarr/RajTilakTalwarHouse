@@ -1,0 +1,8 @@
+{
+  "name": "raj-tilak-client",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "cd .. && vite --host localhost --port 5173 --strictPort"
+  }
+}

@@ -25,7 +25,7 @@ const reconciliation = app.locals.reconcilePayments;
 const timer = reconciliation && setInterval(reconciliation, 60_000);
 if (reconciliation) void reconciliation();
 serveStorefront(app);
-const port = Number(process.env.PORT || 3000);
+const port = Number(process.env.PORT || 5001);
 const localOnly = process.argv.includes("--local");
 const server = app.listen(port, localOnly ? "127.0.0.1" : "0.0.0.0", () =>
   console.log("Open in browser: http://localhost:" + port),

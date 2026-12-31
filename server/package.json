@@ -1,0 +1,9 @@
+{
+  "name": "raj-tilak-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --watch index.js --local",
+    "start": "node --env-file-if-exists=.env index.js --local"
+  }
+}
