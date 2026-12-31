@@ -578,7 +578,8 @@ dialog::backdrop {
   padding: 58px 40px 30px;
   background:
     linear-gradient(#07182bf5, #101d3510 50%, #091a2cf0),
-    url("../src/images/hero.webp") 79% center / cover;
+    url("../src/images/hero.webp") center / contain no-repeat,
+    #091a2c;
 }
 .portrait .brand {
   width: 230px;
@@ -746,10 +747,12 @@ dialog::backdrop {
     width: min(425px, 100%);
   }
   .portrait {
+    min-height: 220px;
     padding: 32px;
-    background-position: center 55%;
-    background-image:
-      linear-gradient(#08172bcc, #0c1f34c7), url("../src/images/hero.webp");
+    background:
+      linear-gradient(#08172bcc, #0c1f34c7),
+      url("../src/images/hero.webp") center 55% / contain no-repeat,
+      #091a2c;
   }
   .ornament {
     display: none;
