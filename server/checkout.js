@@ -1,16 +1,19 @@
 import express from "express";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import Razorpay from "razorpay";
 import { activeProduct } from "./admin.js";
+import { cashfreeProvider } from "./cashfree.js";
 
 const clean = (v) => (typeof v === "string" ? v.trim() : "");
 const validPhone = (v) => /^\d{10}$/.test(v);
 const validId = (v) =>
   typeof v === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(v);
 const methods = {
-  upi: "UPI / QR",
-  card: "Card",
+  upi: "UPI",
+  credit_card: "Card",
+  debit_card: "Card",
+  prepaid_card: "Card",
   netbanking: "Netbanking",
+  net_banking: "Netbanking",
   wallet: "Wallet",
 };
 const lifetime = 48 * 60 * 60;
@@ -30,15 +33,20 @@ const conflict = () =>
   new CheckoutError(409, "Checkout already in use. Please check your order.");
 const unavailable = () =>
   new CheckoutError(502, "Payment provider unavailable.");
-function signed(secret, bytes, signature) {
+function signed(secret, payload, signature) {
   if (
     !secret ||
     typeof signature !== "string" ||
-    !/^[a-f0-9]{64}$/.test(signature)
+    !/^[A-Za-z0-9+/]{43}=$/.test(signature)
   )
     return false;
-  const expected = createHmac("sha256", secret).update(bytes).digest();
-  return timingSafeEqual(expected, Buffer.from(signature, "hex"));
+  const expected = createHmac("sha256", secret).update(payload).digest();
+  const received = Buffer.from(signature, "base64");
+  return (
+    received.length === expected.length &&
+    received.toString("base64") === signature &&
+    timingSafeEqual(expected, received)
+  );
 }
 
 function details(body) {
@@ -96,7 +104,10 @@ async function priceCart(products, data) {
     const { title, price } = rows.find((p) => p._id === id);
     return { id, qty, title, price };
   });
-  const total = lines.reduce((s, i) => s + i.price * i.qty, 0);
+  const subtotal = lines.reduce((s, i) => s + i.price * i.qty, 0);
+  const discount = 0;
+  const shipping = 0;
+  const total = subtotal - discount + shipping;
   if (data.total !== total)
     throw new CheckoutError(409, "Prices changed. Refresh your shopping bag.");
   const paidNow = data.mode === "full" ? total : Math.min(total, advanceAmount);
@@ -105,6 +116,9 @@ async function priceCart(products, data) {
     delivery: data.delivery,
     lines,
     mode: data.mode,
+    subtotal,
+    discount,
+    shipping,
     total,
     paidNow,
   };
@@ -127,19 +141,51 @@ function matches(snapshot, data) {
 }
 
 // Every confirmation path uses the same atomic insert and validates the stored receipt.
-async function saveOrder(orders, snapshot, paymentId, method) {
-  const { _id, delivery, lines, total, paidNow, mode, razorpayOrderId } =
-    snapshot;
+async function saveOrder(orders, snapshot, payment) {
+  const {
+    _id,
+    delivery,
+    lines,
+    subtotal,
+    discount,
+    shipping,
+    total,
+    paidNow,
+    mode,
+    cashfreeOrderId,
+    cashfreeCfOrderId,
+  } = snapshot;
+  const paymentId = String(payment.cf_payment_id);
+  const method = Object.hasOwn(methods, payment.payment_group)
+    ? methods[payment.payment_group]
+    : "Online";
   const order = {
     id: "RTTH-" + randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase(),
     paymentId,
-    razorpayOrderId,
+    cashfreeOrderId,
+    cashfreeCfOrderId,
+    paymentProvider: "cashfree",
+    paymentStatus: "SUCCESS",
+    paymentTransaction: {
+      cfPaymentId: paymentId,
+      status: payment.payment_status,
+      amount: payment.payment_amount,
+      currency: payment.payment_currency,
+      method: payment.payment_group ?? "Online",
+      paymentTime: payment.payment_time ?? null,
+      completionTime: payment.payment_completion_time ?? null,
+      bankReference: payment.bank_reference ?? null,
+      authId: payment.auth_id ?? null,
+    },
     // Preserve the existing partial unique index and exclude historical trial records.
     demo: false,
     date: new Date(),
     status: "Order confirmed",
     ...delivery,
     items: lines,
+    subtotal,
+    discount,
+    shipping,
     total,
     paidNow,
     codDue: total - paidNow,
@@ -160,7 +206,7 @@ async function saveOrder(orders, snapshot, paymentId, method) {
   if (
     saved.demo !== false ||
     saved.paymentId !== paymentId ||
-    saved.razorpayOrderId !== razorpayOrderId ||
+    saved.cashfreeOrderId !== cashfreeOrderId ||
     saved.method !== method ||
     saved.total !== total ||
     saved.paymentMode !== mode ||
@@ -173,6 +219,7 @@ async function saveOrder(orders, snapshot, paymentId, method) {
     id,
     date: saved.date,
     paymentId: saved.paymentId,
+    paymentStatus: saved.paymentStatus,
     paymentMode,
     codDue,
     paidNow,
@@ -181,7 +228,13 @@ async function saveOrder(orders, snapshot, paymentId, method) {
   };
 }
 
-export async function checkoutRouter({ db, payment, limitRequests, app }) {
+export async function checkoutRouter({
+  db,
+  payment,
+  limitRequests,
+  app,
+  clientOrigin,
+}) {
   const products = db.collection("products");
   const orders = db.collection("orders");
   const checkouts = db.collection("payment_checkouts");
@@ -195,108 +248,181 @@ export async function checkoutRouter({ db, payment, limitRequests, app }) {
     },
   );
   const gateway =
-    !payment.provider && !payment.keyId
-      ? null
-      : (payment.provider ??
-        new Razorpay({
-          key_id: payment.keyId,
-          key_secret: payment.keySecret,
-        }));
+    payment.provider ?? (payment.appId ? cashfreeProvider(payment) : null);
   if (gateway) {
-    // Bound gateway waits so a stalled request cannot block the recovery worker.
-    if (!payment.provider) gateway.api.rq.defaults.timeout = 12000;
     await checkouts.createIndex(
       { createdAt: 1 },
       { expireAfterSeconds: lifetime },
     );
     await checkouts.createIndex(
-      { razorpayOrderId: 1 },
+      { cashfreeOrderId: 1 },
       { unique: true, sparse: true },
     );
     await checkouts.createIndex({ nextCheckAt: 1 }, { sparse: true });
     await orders.createIndex(
-      { razorpayOrderId: 1 },
+      { cashfreeOrderId: 1 },
       { unique: true, sparse: true },
     );
   }
 
-  async function confirm(snapshot, paymentId, record) {
-    if (!record) {
-      try {
-        record = await gateway.payments.fetch(paymentId);
-      } catch {
-        throw unavailable();
-      }
+  function receiptFrom(saved) {
+    return {
+      id: saved.id,
+      date: saved.date,
+      paymentId: saved.paymentId,
+      paymentStatus: saved.paymentStatus,
+      paymentMode: saved.paymentMode,
+      codDue: saved.codDue,
+      paidNow: saved.paidNow,
+      total: saved.total,
+      items: saved.items,
+    };
+  }
+
+  async function refresh(snapshot) {
+    if (snapshot.confirmed) {
+      const saved = await orders.findOne({ _id: snapshot._id });
+      if (saved) return { status: "SUCCESS", order: receiptFrom(saved) };
+    }
+    let providerOrder, payments;
+    try {
+      [providerOrder, payments] = await Promise.all([
+        gateway.orders.fetch(snapshot.cashfreeOrderId),
+        gateway.orders.fetchPayments(snapshot.cashfreeOrderId),
+      ]);
+    } catch {
+      throw unavailable();
     }
     if (
-      !validId(paymentId) ||
-      record?.id !== paymentId ||
-      record.order_id !== snapshot.razorpayOrderId ||
-      record.status !== "captured" ||
-      record.currency !== "INR" ||
-      record.amount !== snapshot.paidNow * 100
+      providerOrder?.order_id !== snapshot.cashfreeOrderId ||
+      providerOrder.order_currency !== "INR" ||
+      Math.round(Number(providerOrder.order_amount) * 100) !==
+        snapshot.paidNow * 100 ||
+      !Array.isArray(payments)
     )
       throw unverified();
-    const method = Object.hasOwn(methods, record.method)
-      ? methods[record.method]
-      : "Online";
-    const receipt = await saveOrder(orders, snapshot, paymentId, method);
+
+    const successful = payments.find(
+      (record) => record?.payment_status === "SUCCESS",
+    );
+    if (providerOrder.order_status === "PAID" && successful) {
+      if (
+        !validId(String(successful.cf_payment_id ?? "")) ||
+        successful.order_id !== snapshot.cashfreeOrderId ||
+        successful.payment_currency !== "INR" ||
+        Math.round(Number(successful.payment_amount) * 100) !==
+          snapshot.paidNow * 100
+      )
+        throw unverified();
+      const saved = await saveOrder(orders, snapshot, successful);
+      await checkouts.updateOne(
+        { _id: snapshot._id },
+        {
+          $set: {
+            confirmed: true,
+            paymentStatus: "SUCCESS",
+            cashfreeOrderStatus: providerOrder.order_status,
+          },
+          $unset: { nextCheckAt: "" },
+        },
+      );
+      return { status: "SUCCESS", order: saved };
+    }
+
+    const latest = payments.reduce((current, candidate) => {
+      if (!current) return candidate;
+      return Date.parse(candidate.payment_time ?? "") >=
+        Date.parse(current.payment_time ?? "")
+        ? candidate
+        : current;
+    }, null);
+    let status = "PENDING";
+    if (["EXPIRED", "TERMINATED"].includes(providerOrder.order_status))
+      status = "CANCELLED";
+    else if (latest?.payment_status === "FAILED") status = "FAILED";
+    else if (["CANCELLED", "USER_DROPPED"].includes(latest?.payment_status))
+      status = "CANCELLED";
     await checkouts.updateOne(
-      { _id: snapshot._id },
+      { _id: snapshot._id, confirmed: { $ne: true } },
       {
-        $set: { confirmed: true },
-        $unset: { nextCheckAt: "" },
+        $set: {
+          paymentStatus: status,
+          cashfreeOrderStatus: providerOrder.order_status,
+          ...(latest
+            ? {
+                paymentTransaction: {
+                  cfPaymentId: String(latest.cf_payment_id ?? ""),
+                  status: latest.payment_status,
+                  amount: latest.payment_amount,
+                  currency: latest.payment_currency,
+                  method: latest.payment_group ?? "Online",
+                  paymentTime: latest.payment_time ?? null,
+                  completionTime: latest.payment_completion_time ?? null,
+                },
+              }
+            : {}),
+        },
       },
     );
-    return receipt;
+    return { status };
   }
 
   router.use(["/orders", "/payments"], (req, res, next) => {
     res.set("Cache-Control", "no-store");
     next();
   });
-  // Razorpay signs the original bytes. This route must precede JSON parsing.
   router.post(
     "/payments/webhook",
     express.raw({ type: "application/json", limit: "128kb", inflate: false }),
     async (req, res) => {
-      if (!gateway || !payment.webhookSecret) return res.sendStatus(503);
+      if (!gateway || !payment.secretKey) return res.sendStatus(503);
+      const timestamp = req.get("X-Webhook-Timestamp");
+      const rawBody = req.body;
       if (
-        !Buffer.isBuffer(req.body) ||
+        !Buffer.isBuffer(rawBody) ||
+        typeof timestamp !== "string" ||
         !signed(
-          payment.webhookSecret,
-          req.body,
-          req.get("X-Razorpay-Signature"),
+          payment.secretKey,
+          timestamp + rawBody.toString("utf8"),
+          req.get("X-Webhook-Signature"),
         )
       )
         return res.sendStatus(401);
       let event;
       try {
-        event = JSON.parse(req.body.toString("utf8"));
+        event = JSON.parse(rawBody.toString("utf8"));
       } catch {
         return res.sendStatus(400);
       }
-      if (!["payment.captured", "order.paid"].includes(event?.event))
-        return res.sendStatus(204);
-      const entity = event.payload?.payment?.entity;
-      if (!validId(entity?.id) || !validId(entity.order_id))
-        return res.sendStatus(400);
-      const snapshot = await checkouts.findOne({
-        razorpayOrderId: entity.order_id,
-      });
+      if (
+        ![
+          "PAYMENT_SUCCESS_WEBHOOK",
+          "PAYMENT_FAILED_WEBHOOK",
+          "PAYMENT_USER_DROPPED_WEBHOOK",
+          "PAYMENT_SUCCESS",
+          "PAYMENT_FAILED",
+          "PAYMENT_USER_DROPPED",
+        ].includes(event?.type)
+      )
+        return res.sendStatus(200);
+      const orderId =
+        event.data?.order?.order_id ?? event.data?.payment?.order_id;
+      if (!validId(orderId)) return res.sendStatus(400);
+      const snapshot = await checkouts.findOne({ cashfreeOrderId: orderId });
       if (!snapshot) {
+        const paymentId = String(event.data?.payment?.cf_payment_id ?? "");
         const prior = await orders.findOne({
-          razorpayOrderId: entity.order_id,
-          paymentId: entity.id,
+          cashfreeOrderId: orderId,
+          paymentId,
         });
         if (!prior)
           console.warn(
-            "Captured payment without a matching local checkout. Review gateway records.",
+            "Cashfree payment notification without a matching local checkout. Review gateway records.",
           );
-      } else if (!snapshot.confirmed) {
-        await confirm(snapshot, entity.id);
+      } else {
+        await refresh(snapshot);
       }
-      res.sendStatus(204);
+      res.sendStatus(200);
     },
   );
 
@@ -349,80 +475,98 @@ export async function checkoutRouter({ db, payment, limitRequests, app }) {
         )
       )
         throw conflict();
-      // Reserve the attempt before contacting Razorpay so concurrent submits share one order.
       const previous = await checkouts.findOneAndUpdate(
         { _id: snapshot._id },
         { $setOnInsert: { ...snapshot, createdAt: new Date() } },
         { upsert: true, returnDocument: "before" },
       );
-      const amount = snapshot.paidNow * 100;
-      let orderId = previous?.razorpayOrderId;
-      if (previous) {
-        if (!orderId || previous.confirmed || !matches(previous, data))
-          throw conflict();
-      } else {
+      if (previous && (previous.confirmed || !matches(previous, data)))
+        throw conflict();
+      let orderId = previous?.cashfreeOrderId;
+      let paymentSessionId = previous?.paymentSessionId;
+      if (!orderId || !paymentSessionId) {
+        orderId = "RTTH_" + data.requestId.replaceAll("-", "");
         try {
-          const created = await gateway.orders.create({
-            amount,
-            currency: "INR",
-            receipt: data.requestId,
-          });
+          const customerDetails = {
+            customer_id: "RTTH" + data.requestId.replaceAll("-", ""),
+            customer_phone: data.delivery.phone,
+            ...(data.delivery.name.length >= 3
+              ? { customer_name: data.delivery.name.slice(0, 100) }
+              : {}),
+          };
+          const created = await gateway.orders.create(
+            {
+              order_id: orderId,
+              order_amount: snapshot.paidNow,
+              order_currency: "INR",
+              customer_details: customerDetails,
+              order_meta: {
+                return_url:
+                  clientOrigin +
+                  "/?cashfree_order_id=" +
+                  encodeURIComponent(orderId),
+                payment_methods: "upi,dc,cc,nb",
+              },
+              order_note: "Raj Tilak Talwar House purchase",
+            },
+            data.requestId,
+          );
           if (
-            !validId(created?.id) ||
-            created.amount !== amount ||
-            created.currency !== "INR"
+            created?.order_id !== orderId ||
+            typeof created?.payment_session_id !== "string" ||
+            !created.payment_session_id ||
+            created.payment_session_id.length > 4096 ||
+            created.order_currency !== "INR" ||
+            Math.round(Number(created.order_amount) * 100) !==
+              snapshot.paidNow * 100
           )
             throw unavailable();
-          orderId = created.id;
+          paymentSessionId = created.payment_session_id;
           const result = await checkouts.updateOne(
             { _id: snapshot._id },
             {
               $set: {
-                razorpayOrderId: orderId,
+                cashfreeOrderId: orderId,
+                cashfreeCfOrderId: String(created.cf_order_id ?? ""),
+                paymentSessionId,
+                cashfreeOrderStatus: created.order_status ?? "ACTIVE",
+                paymentStatus: "PENDING",
                 nextCheckAt: new Date(Date.now() + 2 * minute),
               },
             },
           );
           if (!result.matchedCount) throw unavailable();
         } catch {
-          await checkouts.deleteOne({
-            _id: snapshot._id,
-            razorpayOrderId: { $exists: false },
-          });
           throw unavailable();
         }
       }
-      res.json({ keyId: payment.keyId, orderId, amount });
+      res.json({
+        orderId,
+        paymentSessionId,
+        amount: snapshot.paidNow,
+        currency: "INR",
+      });
     },
   );
 
-  router.post("/orders", async (req, res) => {
-    const data = details(req.body);
-    if (!gateway)
-      throw new CheckoutError(
-        503,
-        "Online checkout is temporarily unavailable.",
-      );
-    const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body;
-    if (!validId(razorpayOrderId) || !validId(razorpayPaymentId))
-      throw unverified();
-    const snapshot = await checkouts.findOne({
-      _id: data.requestId,
-      razorpayOrderId,
-    });
-    if (!matches(snapshot, data)) throw invalid();
-    if (
-      !signed(
-        payment.keySecret,
-        snapshot.razorpayOrderId + "|" + razorpayPaymentId,
-        razorpaySignature,
-      )
-    )
-      throw unverified();
-    res.status(201).json(await confirm(snapshot, razorpayPaymentId));
-  });
+  router.post(
+    "/payments/verify",
+    limitRequests("payment-verify", 30, minute),
+    async (req, res) => {
+      const orderId = clean(req.body?.orderId);
+      if (!gateway)
+        throw new CheckoutError(
+          503,
+          "Online checkout is temporarily unavailable.",
+        );
+      if (!validId(orderId)) throw invalid();
+      const snapshot = await checkouts.findOne({ cashfreeOrderId: orderId });
+      if (!snapshot)
+        return res.status(404).json({ error: "Payment attempt not found." });
+      res.json(await refresh(snapshot));
+    },
+  );
 
-  // A durable retry schedule also covers closed tabs, missed webhooks and restarts.
   if (gateway) {
     let running = false;
     app.locals.reconcilePayments = async () => {
@@ -440,15 +584,11 @@ export async function checkoutRouter({ db, payment, limitRequests, app }) {
           );
           if (!snapshot) break;
           try {
-            const result = await gateway.orders.fetchPayments(
-              snapshot.razorpayOrderId,
-            );
-            const captured = result.items.find((p) => p.status === "captured");
-            if (captured) await confirm(snapshot, captured.id, captured);
-            else {
+            const result = await refresh(snapshot);
+            if (result.status !== "SUCCESS") {
               const delay = Math.min(
                 120,
-                5 * 2 ** Math.min(5, snapshot.attempts - 1),
+                5 * 2 ** Math.min(5, (snapshot.attempts ?? 1) - 1),
               );
               await checkouts.updateOne(
                 { _id: snapshot._id, confirmed: { $ne: true } },
@@ -459,7 +599,7 @@ export async function checkoutRouter({ db, payment, limitRequests, app }) {
             }
           } catch {
             console.warn(
-              "Payment reconciliation pending. Review gateway and database status.",
+              "Cashfree payment reconciliation pending. Review gateway and database status.",
             );
           }
         }

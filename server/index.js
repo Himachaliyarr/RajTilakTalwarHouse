@@ -7,7 +7,7 @@ if (process.argv.some((arg) => ["--dev", "--demo"].includes(arg)))
 // Hostinger loads this entry point with require(), which cannot use top-level await.
 async function start() {
   const config = storeConfig(process.env);
-  if (!config.payment.keyId)
+  if (!config.payment.appId)
     console.warn("Online checkout disabled. Check server payment credentials.");
   const uri = process.env.MONGODB_URI.trim();
   let client;

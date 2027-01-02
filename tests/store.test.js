@@ -66,13 +66,17 @@ test("storefront", async (t) => {
       assert.equal((await post({ ...body, demo: true })).status, 400);
       assert.equal(await db.collection("orders").countDocuments(), 0);
       const { orderId } = await (await start(body)).json();
-      const paid = { ...body, ...fixture.proof(orderId) };
-      const response = await post(paid);
-      assert.equal(response.status, 201);
-      const order = await response.json();
+      const response = await post({ orderId }, "payments/verify");
+      assert.equal(response.status, 200);
+      const result = await response.json();
+      assert.equal(result.status, "SUCCESS");
+      const order = result.order;
       assert.equal(order.paidNow, 5000);
       assert.equal(order.codDue, 0);
-      assert.equal((await (await post(paid)).json()).id, order.id);
+      assert.equal(
+        (await (await post({ orderId }, "payments/verify")).json()).order.id,
+        order.id,
+      );
       assert.equal(await db.collection("orders").countDocuments(), 1);
       assert.equal(
         (await post({ id: order.id, phone: "1111111111" }, "orders/lookup"))
@@ -192,26 +196,35 @@ test("storefront", async (t) => {
       }
     },
   );
-  await t.test("Contact Us opens the footer on desktop and mobile", async () => {
-    const nav = await browser.newPage({ reducedMotion: "reduce" });
-    try {
-      for (const width of [1440, 390]) {
-        await nav.setViewportSize({ width, height: 900 });
-        await nav.goto(url);
-        const initial = await nav.locator("#footer").boundingBox();
-        if (width < 1024) await nav.click("#mobile-menu-btn");
-        await nav.locator("header").getByRole("link", { name: "Contact Us" }).click();
-        assert.equal(nav.url(), url + "/#footer");
-        const header = await nav.locator("header").boundingBox();
-        const footer = await nav.locator("#footer").boundingBox();
-        assert.equal(footer.height, initial.height);
-        const expectedTop = Math.max(header.y + header.height, 900 - footer.height);
-        assert.ok(Math.abs(footer.y - expectedTop) <= 3);
+  await t.test(
+    "Contact Us opens the footer on desktop and mobile",
+    async () => {
+      const nav = await browser.newPage({ reducedMotion: "reduce" });
+      try {
+        for (const width of [1440, 390]) {
+          await nav.setViewportSize({ width, height: 900 });
+          await nav.goto(url);
+          const initial = await nav.locator("#footer").boundingBox();
+          if (width < 1024) await nav.click("#mobile-menu-btn");
+          await nav
+            .locator("header")
+            .getByRole("link", { name: "Contact Us" })
+            .click();
+          assert.equal(nav.url(), url + "/#footer");
+          const header = await nav.locator("header").boundingBox();
+          const footer = await nav.locator("#footer").boundingBox();
+          assert.equal(footer.height, initial.height);
+          const expectedTop = Math.max(
+            header.y + header.height,
+            900 - footer.height,
+          );
+          assert.ok(Math.abs(footer.y - expectedTop) <= 3);
+        }
+      } finally {
+        await nav.close();
       }
-    } finally {
-      await nav.close();
-    }
-  });
+    },
+  );
   await t.test(
     "original text and section geometry at desktop and mobile sizes",
     async () => {

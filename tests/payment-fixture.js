@@ -1,61 +1,56 @@
-import { createHmac, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
-// Test-only provider. Exercise the same order creation and capture checks as the store.
 export function paymentFixture() {
-  const keySecret = randomUUID();
-  const captures = new Map();
+  const secretKey = randomUUID();
+  const records = new Map();
   const payment = {
-    keyId: "fixture",
-    keySecret,
+    appId: "fixture_app_id",
+    secretKey,
+    environment: "sandbox",
     provider: {
       orders: {
-        async create({ amount, currency }) {
-          const id = "order_" + randomUUID();
-          captures.set(id, {
-            id: "pay_" + randomUUID(),
-            order_id: id,
-            amount,
-            currency,
-            method: "card",
-            status: "captured",
-          });
-          return { id, amount, currency };
+        async create(request) {
+          const order = {
+            order_id: request.order_id,
+            cf_order_id: "cf_" + randomUUID(),
+            order_amount: request.order_amount,
+            order_currency: request.order_currency,
+            order_status: "PAID",
+          };
+          const transaction = {
+            cf_payment_id: String(Math.floor(Math.random() * 1_000_000_000)),
+            order_id: order.order_id,
+            payment_amount: request.order_amount,
+            payment_currency: request.order_currency,
+            payment_group: "credit_card",
+            payment_status: "SUCCESS",
+            payment_time: new Date().toISOString(),
+            payment_completion_time: new Date().toISOString(),
+          };
+          records.set(order.order_id, { order, payments: [transaction] });
+          return {
+            ...order,
+            order_status: "ACTIVE",
+            payment_session_id: "session_" + randomUUID(),
+          };
         },
-      },
-      payments: {
-        async fetch(id) {
-          return [...captures.values()].find((p) => p.id === id);
+        async fetch(orderId) {
+          return records.get(orderId)?.order;
+        },
+        async fetchPayments(orderId) {
+          return records.get(orderId)?.payments ?? [];
         },
       },
     },
   };
-  function proof(orderId) {
-    const { id } = captures.get(orderId);
-    const signature = createHmac("sha256", keySecret)
-      .update(orderId + "|" + id)
-      .digest("hex");
-    return {
-      razorpayOrderId: orderId,
-      razorpayPaymentId: id,
-      razorpaySignature: signature,
-    };
-  }
   async function attach(page) {
-    await page.exposeFunction("fixtureCapture", proof);
     await page.addInitScript(() => {
-      window.Razorpay = class {
-        constructor(options) {
-          this.options = options;
-        }
-        async open() {
-          const data = await window.fixtureCapture(this.options.order_id);
-          this.options.handler({
-            razorpay_payment_id: data.razorpayPaymentId,
-            razorpay_signature: data.razorpaySignature,
-          });
-        }
-      };
+      window.Cashfree = () => ({
+        checkout: async () => ({
+          paymentDetails: { paymentMessage: "Success" },
+        }),
+      });
     });
   }
-  return { payment, proof, attach };
+  return { payment, records, attach };
 }

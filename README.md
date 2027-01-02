@@ -18,7 +18,7 @@ npm run dev
 
 Open the client at http://localhost:5173. The API runs at http://localhost:5001 (health: http://localhost:5001/api/health). Vite forwards `/api` requests to the server. The client reads `client/.env`; the server reads `server/.env` and restarts when server code changes. `VITE_API_BASE_URL` points the client to the API, and `CLIENT_ORIGIN` lets the server accept that frontend origin. Keep `PORT=5001` in `server/.env` for the development proxy.
 
-Use `npm run build` to build the separately hosted frontend. Run `npm start` from the repository root to start the API-only backend; it listens on the hosting platform's port and does not serve the frontend. The backend root returning 404 is expected; check `/api/health`. Only verified Razorpay payments can create orders. If the server lacks valid live credentials, checkout stays unavailable.
+Use `npm run build` to build the separately hosted frontend. Run `npm start` from the repository root to start the API-only backend; it listens on the hosting platform's port and does not serve the frontend. The backend root returning 404 is expected; check `/api/health`. Only Cashfree payments verified by the backend can create orders. Checkout starts in sandbox mode and stays unavailable until valid Cashfree credentials are configured.
 
 For a built local store, run `npm run build` after client changes and `npm run start:local` to launch the API. It listens only on 127.0.0.1. With PORT=5001, open the Vite frontend at http://localhost:5173; the API is at http://localhost:5001.
 
@@ -37,7 +37,7 @@ Open `/admin/` as Super Admin with the initial username `admin` and the existing
 - MongoDB stores profiles and salted scrypt password hashes in `admin_accounts`. Back up this collection with the store.
 
 - **Products** supports search, availability filters, creation, editing and confirmed deletion. Upload one JPEG, PNG or WebP per product, up to 8 MB and 50 megapixels. The server saves two optimized WebP sizes in MongoDB. No rebuild is needed. The homepage hero and collection illustrations remain separate assets.
-- Unavailable products remain visible and cannot start checkout. Deleted starter products leave a marker so they stay deleted after restart. Completed orders keep the purchased items and prices. Live payment windows retain their original prices in `payment_checkouts` for 48 hours.
+- Unavailable products remain visible and cannot start checkout. Deleted starter products leave a marker so they stay deleted after restart. Completed orders keep the purchased items and prices. Live payment windows retain their original prices in `payment_checkouts` for 48 hours. Checkout totals use the server catalog price and quantity; this store currently has no coupon discounts or shipping charge.
 - **Orders** shows the delivery address, phone, item quantities, payment reference, amounts paid and due. Search by order ID, customer name, phone or payment ID. The order view is read-only.
 
 Account and product changes are recorded in `admin_audit`. Keep access logs free of request bodies, cookies and authorization headers. Search uses a POST body. Set appropriate retention for confirmed orders, audit records and backups.
@@ -57,13 +57,22 @@ Set `MONGODB_URI`, `ADMIN_PASSWORD`, and `CLIENT_ORIGIN` in the backend runtime 
 
 The server ignores forwarded client IPs by default. When deployed behind a reverse proxy, set `TRUSTED_PROXIES` to its exact comma-separated IP addresses or restricted CIDRs. Restrict direct origin access and have the proxy overwrite forwarded IP headers. Check the resulting client addresses in staging. MongoDB stores short-lived shared counters for admin login, order requests and payment creation.
 
-### Razorpay setup
+### Cashfree setup
 
-1. Set the live public `RAZORPAY_KEY_ID` (beginning with `rzp_live_`), private `RAZORPAY_KEY_SECRET` and a separate high-entropy `RAZORPAY_WEBHOOK_SECRET` in server settings. Restart the server. Suspicious or missing API credentials disable online checkout. Only the public key ID is sent to Razorpay Checkout.
-2. In the Razorpay dashboard, register `https://<store-domain>/api/payments/webhook` for `payment.captured` and `order.paid`. Use the matching webhook secret. Keep the raw request body intact. Follow the [Razorpay webhook validation guide](https://razorpay.com/docs/webhooks/validate-test/).
-3. Run `npm test` to check full and advance payments, closed browser recovery and repeated notifications using an isolated payment fixture. Production rejects test keys. Verify gateway configuration and webhook delivery before accepting payments.
+The backend environment template is [`server/.env.example`](server/.env.example). Copy its Cashfree settings into the ignored `server/.env` for local development or set them in the backend host's environment. Never put the secret key in `client/.env`, a `VITE_` variable, or frontend code.
 
-Each attempt saves delivery details and a priced cart in `payment_checkouts` before payment starts. MongoDB expires these temporary records after 48 hours. The running server checks pending attempts every minute in batches, with backoff per attempt. It verifies the payment amount, currency, provider IDs and captured status. Watch for reconciliation warnings and compare with [Razorpay order payments](https://razorpay.com/docs/api/orders/fetch-payments/), especially after downtime. Confirmed orders persist separately. Finish or reconcile older in-flight checkouts before rolling out the new checkout format.
+1. In the Cashfree Merchant Dashboard's sandbox environment, create or retrieve the sandbox App ID and Secret Key. Set `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, and `CASHFREE_ENVIRONMENT=sandbox`; restart the backend. The secret key also verifies webhook signatures. The browser receives only the sandbox/production mode and payment session ID.
+2. Start the API and storefront using the local-development steps above. Open a product, use the existing Buy Now/cart checkout, choose full payment or advance, and finish the hosted Cashfree checkout with sandbox test payment details from Cashfree's [web integration testing guide](https://www.cashfree.com/docs/payments/online/web/redirect.md#testing). Confirm the success dialog, payment ID, receipt download, Track Order lookup, and that failed/cancelled/pending attempts do not create an order.
+3. In the sandbox Merchant Dashboard, open **Payment Gateway > Developers > Webhooks** and register `https://<api-domain>/api/payments/webhook`. Subscribe to payment success, payment failed, and payment user dropped events. Select webhook version `2026-01-01` when available; the backend accepts the current versioned event names and legacy aliases. Use the sandbox API Secret Key as the signing secret. Keep the raw request body intact. Cashfree signs `x-webhook-timestamp + rawBody` with HMAC-SHA256 and Base64. Test delivery from the dashboard or through an HTTPS tunnel such as ngrok; the endpoint returns HTTP 200 for accepted or duplicate notifications.
+4. Use `npm test` to run the browser and backend fixture coverage. The tests use an isolated mock provider and do not send transactions to Cashfree.
+
+Each checkout attempt saves a server-priced cart and delivery snapshot in `payment_checkouts` before Cashfree checkout starts. This store currently calculates subtotal from catalog price × quantity, with zero discount and zero shipping. MongoDB expires attempts after 48 hours. The server verifies Cashfree's order status, payment status, amount, currency, and provider IDs before creating one order. Signed webhooks and the scheduled reconciliation worker use the same duplicate-safe confirmation path. Review Cashfree transaction records and reconciliation warnings after downtime. Complete or reconcile any in-flight Razorpay payment attempts before deploying this provider change; existing confirmed orders remain in MongoDB.
+
+### Switch to production
+
+1. Complete Cashfree merchant activation, KYC, and approval for the store's product category. Add and obtain approval for the live HTTPS storefront domain under **Payment Gateway > Developers > Whitelisting**. Cashfree requires the site to show products and INR prices plus Contact Us, Terms and Conditions, and Refunds/Cancellations policies.
+2. Replace the sandbox values with the production App ID and Secret Key from the approved Cashfree account, and set `CASHFREE_ENVIRONMENT=production` in the backend environment. Set `CLIENT_ORIGIN` to the exact public HTTPS storefront origin. Restart the backend and confirm `/api/health` reports `paymentMode: "production"` without exposing credentials.
+3. Register the production HTTPS webhook URL and subscribe to the same three payment events using the production account's Secret Key. Send a test notification and confirm the webhook logs show HTTP 200 before taking live orders. Do not reuse sandbox keys or sandbox webhook configuration in production.
 
 ## Tests
 

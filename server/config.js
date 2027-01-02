@@ -21,32 +21,27 @@ function trustedProxies(value) {
   return entries;
 }
 
-// Checkout sends only the public key ID to the browser. Reject mixed credentials.
+// Payment credentials are used only by the backend Cashfree API client.
 function paymentSettings(env) {
-  const {
-    RAZORPAY_KEY_ID: keyId,
-    RAZORPAY_KEY_SECRET: keySecret,
-    RAZORPAY_WEBHOOK_SECRET: webhookSecret,
-  } = env;
+  const { CASHFREE_APP_ID: appId, CASHFREE_SECRET_KEY: secretKey } = env;
+  const environment = env.CASHFREE_ENVIRONMENT?.trim() || "sandbox";
   const placeholder = /your_|_here|replace|dummy|xxxxx|paste/i;
   const privateValues = [
-    keySecret,
-    webhookSecret,
+    secretKey,
     env.ADMIN_PASSWORD,
     env.DEV_ADMIN_PASSWORD,
     env.MONGODB_URI,
   ];
   if (
-    !keyId ||
-    !keySecret ||
-    !/^rzp_live_[a-zA-Z0-9_-]+$/.test(keyId) ||
-    placeholder.test(keyId) ||
-    placeholder.test(keySecret) ||
-    privateValues.some((value) => value && keyId.includes(value)) ||
-    (webhookSecret && webhookSecret === keySecret)
+    !appId ||
+    !secretKey ||
+    !["sandbox", "production"].includes(environment) ||
+    placeholder.test(appId) ||
+    placeholder.test(secretKey) ||
+    privateValues.some((value) => value && appId.includes(value))
   )
     return {};
-  return { keyId, keySecret, webhookSecret };
+  return { appId, secretKey, environment };
 }
 
 function positiveInteger(env, key, fallback, max = Number.MAX_SAFE_INTEGER) {

@@ -182,7 +182,7 @@ export async function orderPdf(order, delivery) {
   text("Cash due on delivery", 50, y, 12, bold, white);
   text(money(order.codDue), 545, y, 12, bold, white, true);
   text(
-    "Razorpay payment ID: " + order.paymentId,
+    "Cashfree payment ID: " + order.paymentId,
     40,
     y + 37,
     10,

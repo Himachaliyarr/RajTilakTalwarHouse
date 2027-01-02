@@ -8,15 +8,57 @@ import { chromium } from "playwright";
 import { serveStorefront } from "../server/static.js";
 import { createApp } from "../server/app.js";
 import { storeConfig } from "../server/config.js";
+import { cashfreeProvider } from "../server/cashfree.js";
 import { assetGuard, publicOrigin } from "../scripts/public-assets.mjs";
+
+test("Cashfree REST adapter uses official environment URLs and idempotency headers", async () => {
+  const calls = [];
+  const sandbox = cashfreeProvider(
+    { environment: "sandbox", appId: "sandbox_id", secretKey: "secret" },
+    async (url, options) => {
+      calls.push({ url, options });
+      return { ok: true, json: async () => ({}) };
+    },
+  );
+  await sandbox.orders.create({ order_id: "RTTH_fixture" }, "request-id");
+  await sandbox.orders.fetch("RTTH_fixture");
+  await sandbox.orders.fetchPayments("RTTH_fixture");
+  assert.equal(calls[0].url, "https://sandbox.cashfree.com/pg/orders");
+  assert.equal(calls[0].options.headers["x-api-version"], "2026-01-01");
+  assert.equal(calls[0].options.headers["x-client-secret"], "secret");
+  assert.equal(calls[0].options.headers["x-idempotency-key"], "request-id");
+  assert.deepEqual(
+    calls.slice(1).map(({ url }) => url),
+    [
+      "https://sandbox.cashfree.com/pg/orders/RTTH_fixture",
+      "https://sandbox.cashfree.com/pg/orders/RTTH_fixture/payments",
+    ],
+  );
+  const productionCalls = [];
+  const production = cashfreeProvider(
+    {
+      environment: "production",
+      appId: "production_id",
+      secretKey: "secret",
+    },
+    async (url) => {
+      productionCalls.push(url);
+      return { ok: true, json: async () => ({}) };
+    },
+  );
+  await production.orders.fetch("RTTH_fixture");
+  assert.deepEqual(productionCalls, [
+    "https://api.cashfree.com/pg/orders/RTTH_fixture",
+  ]);
+});
 
 test("only the main admin password is used and proxy trust is explicit", () => {
   const env = {
     MONGODB_URI: "mongodb://localhost/fixture",
     ADMIN_PASSWORD: randomUUID(),
     DEV_ADMIN_PASSWORD: randomUUID(),
-    RAZORPAY_KEY_ID: "rzp_live_public",
-    RAZORPAY_KEY_SECRET: randomUUID(),
+    CASHFREE_APP_ID: "sandbox_fixture",
+    CASHFREE_SECRET_KEY: randomUUID(),
   };
   assert.equal(storeConfig(env).adminPassword, env.ADMIN_PASSWORD);
   assert.equal(storeConfig(env).trustProxy, false);
@@ -29,19 +71,28 @@ test("only the main admin password is used and proxy trust is explicit", () => {
   assert.throws(() =>
     storeConfig({ ...env, CLIENT_ORIGIN: "https://shop.example.org/path" }),
   );
-  assert.equal(storeConfig(env).payment.keyId, env.RAZORPAY_KEY_ID);
-  for (const keyId of [
-    "rzp_test_public",
-    "rzp_live_" + env.RAZORPAY_KEY_SECRET,
-    "rzp_live_your_key_here",
-    "rzp_live_" + env.ADMIN_PASSWORD,
+  assert.equal(storeConfig(env).payment.appId, env.CASHFREE_APP_ID);
+  assert.equal(storeConfig(env).payment.environment, "sandbox");
+  assert.deepEqual(
+    storeConfig({ ...env, CASHFREE_ENVIRONMENT: "production" }).payment
+      .environment,
+    "production",
+  );
+  for (const appId of [
+    "your_sandbox_app_id",
+    env.CASHFREE_SECRET_KEY,
+    "fixture_" + env.ADMIN_PASSWORD,
     "",
   ]) {
     assert.deepEqual(
-      storeConfig({ ...env, RAZORPAY_KEY_ID: keyId }).payment,
+      storeConfig({ ...env, CASHFREE_APP_ID: appId }).payment,
       {},
     );
   }
+  assert.deepEqual(
+    storeConfig({ ...env, CASHFREE_ENVIRONMENT: "live" }).payment,
+    {},
+  );
   assert.deepEqual(
     storeConfig({ ...env, TRUSTED_PROXIES: "127.0.0.1,::1" }).trustProxy,
     ["127.0.0.1", "::1"],
@@ -61,7 +112,10 @@ test("admin login limits accept positive integers and default to six per 15 minu
   assert.deepEqual(storeConfig(env).adminLogin, { limit: 6, windowMs: 900000 });
   for (const key of ["ADMIN_LOGIN_LIMIT", "ADMIN_LOGIN_WINDOW_MINUTES"])
     for (const value of ["0", "-1", "1.5", "abc"])
-      assert.throws(() => storeConfig({ ...env, [key]: value }), new RegExp(key));
+      assert.throws(
+        () => storeConfig({ ...env, [key]: value }),
+        new RegExp(key),
+      );
 });
 
 test("asset guard blocks private settings without logging them", () => {
@@ -115,33 +169,46 @@ test("payment recovery, admin and response boundaries", async (t) => {
   let creates = 0,
     fetches = 0;
   const records = new Map();
+  const secretKey = randomUUID();
   const payment = {
-    keyId: "public_fixture",
-    keySecret: randomUUID(),
-    webhookSecret: randomUUID(),
+    appId: "fixture_app_id",
+    secretKey,
+    environment: "sandbox",
     provider: {
       orders: {
-        async create({ amount, currency }) {
+        async create(request) {
           creates++;
-          const id = "order_" + creates;
-          records.set(id, {
-            id: "pay_" + creates,
-            order_id: id,
-            amount,
-            currency,
-            method: "upi",
-            status: "captured",
+          const order = {
+            order_id: request.order_id,
+            cf_order_id: "cf_" + creates,
+            order_amount: request.order_amount,
+            order_currency: request.order_currency,
+            order_status: "PAID",
+          };
+          const transaction = {
+            cf_payment_id: String(1000 + creates),
+            order_id: order.order_id,
+            payment_amount: request.order_amount,
+            payment_currency: request.order_currency,
+            payment_group: "upi",
+            payment_status: "SUCCESS",
+          };
+          records.set(order.order_id, {
+            order,
+            payments: [transaction],
           });
-          return { id, amount, currency };
+          return {
+            ...order,
+            order_status: "ACTIVE",
+            payment_session_id: "session_" + creates,
+          };
         },
-        async fetchPayments(id) {
-          return { items: [records.get(id)] };
-        },
-      },
-      payments: {
-        async fetch(id) {
+        async fetch(orderId) {
           fetches++;
-          return [...records.values()].find((p) => p.id === id);
+          return records.get(orderId)?.order;
+        },
+        async fetchPayments(orderId) {
+          return records.get(orderId)?.payments ?? [];
         },
       },
     },
@@ -165,26 +232,33 @@ test("payment recovery, admin and response boundaries", async (t) => {
     const result = await post("payments/order", data);
     assert.equal(result.status, 200);
     const open = await result.json();
-    assert.deepEqual(Object.keys(open).sort(), ["amount", "keyId", "orderId"]);
+    assert.deepEqual(Object.keys(open).sort(), [
+      "amount",
+      "currency",
+      "orderId",
+      "paymentSessionId",
+    ]);
     return open;
   };
-  const submit = (data, orderId, paymentId) =>
-    post("orders", {
-      ...data,
-      razorpayOrderId: orderId,
-      razorpayPaymentId: paymentId,
-      razorpaySignature: sign(payment.keySecret, orderId + "|" + paymentId),
-    });
+  const verify = (orderId) => post("payments/verify", { orderId });
   const event = (p) =>
     JSON.stringify(
-      { event: "payment.captured", payload: { payment: { entity: p } } },
+      {
+        type: "PAYMENT_SUCCESS_WEBHOOK",
+        data: { order: { order_id: p.order_id }, payment: p },
+      },
       null,
       2,
     );
-  const webhook = (body, secret = payment.webhookSecret) =>
+  const webhook = (body, secret = payment.secretKey) => {
+    const timestamp = "1735689600";
     post("payments/webhook", body, {
-      "X-Razorpay-Signature": sign(secret, body),
+      "X-Webhook-Timestamp": timestamp,
+      "X-Webhook-Signature": createHmac("sha256", secret)
+        .update(timestamp + body)
+        .digest("base64"),
     });
+  };
 
   await t.test(
     "missing payment configuration disables checkout without exposing secrets",
@@ -203,40 +277,39 @@ test("payment recovery, admin and response boundaries", async (t) => {
   );
 
   await t.test(
-    "one request creates one provider order, webhook and callback share one receipt",
+    "one Cashfree order, its signed webhook, and status verification share one receipt",
     async () => {
       const data = checkout();
       const open = await create(data);
       assert.deepEqual(await create(data), open);
       assert.equal(creates, 1);
-      const paymentRecord = records.get(open.orderId);
+      const paymentRecord = records.get(open.orderId).payments[0];
       const body = event(paymentRecord);
       assert.equal((await webhook(body, randomUUID())).status, 401);
       assert.equal(fetches, 0);
       assert.equal(
         (
-          await submit(
-            { ...data, address: "Different" },
-            open.orderId,
-            paymentRecord.id,
-          )
+          await post("payments/order", {
+            ...data,
+            address: "Different",
+          })
         ).status,
-        400,
+        409,
       );
       assert.equal(await db.collection("orders").countDocuments(), 0);
       const results = await Promise.all([
         webhook(body),
         webhook(body),
-        submit(data, open.orderId, paymentRecord.id),
+        verify(open.orderId),
       ]);
       assert.deepEqual(
         results.map((r) => r.status),
-        [204, 204, 201],
+        [200, 200, 200],
       );
-      const receipt = await results[2].json();
+      const receipt = (await results[2].json()).order;
       assert.equal(receipt.paidNow, 180);
       assert.equal(receipt.codDue, 2320);
-      assert.equal((await webhook(body)).status, 204);
+      assert.equal((await webhook(body)).status, 200);
       assert.equal(await db.collection("orders").countDocuments(), 1);
       const track = await post("orders/lookup", {
         id: receipt.id,
@@ -253,33 +326,35 @@ test("payment recovery, admin and response boundaries", async (t) => {
         "total",
       ]);
       assert.deepEqual(Object.keys(info.items[0]).sort(), ["qty", "title"]);
-      paymentRecord.id = "pay_other";
       assert.equal(
-        (await submit(data, open.orderId, paymentRecord.id)).status,
-        409,
+        (await (await verify(open.orderId)).json()).order.id,
+        receipt.id,
       );
       assert.equal(await db.collection("orders").countDocuments(), 1);
     },
   );
 
-  await t.test("advance checkout never charges more than the order total", async () => {
-    await db.collection("products").insertOne({
-      _id: "LOW_PRICE",
-      title: "Low price fixture",
-      price: 120,
-      available: true,
-    });
-    try {
-      const open = await create({
-        ...checkout(),
-        items: [{ id: "LOW_PRICE", qty: 1 }],
-        total: 120,
+  await t.test(
+    "advance checkout never charges more than the order total",
+    async () => {
+      await db.collection("products").insertOne({
+        _id: "LOW_PRICE",
+        title: "Low price fixture",
+        price: 120,
+        available: true,
       });
-      assert.equal(open.amount, 12000);
-    } finally {
-      await db.collection("products").deleteOne({ _id: "LOW_PRICE" });
-    }
-  });
+      try {
+        const open = await create({
+          ...checkout(),
+          items: [{ id: "LOW_PRICE", qty: 1 }],
+          total: 120,
+        });
+        assert.equal(open.amount, 120);
+      } finally {
+        await db.collection("products").deleteOne({ _id: "LOW_PRICE" });
+      }
+    },
+  );
 
   await t.test(
     "a captured order survives closed checkout and server restart without a webhook",
@@ -298,11 +373,11 @@ test("payment recovery, admin and response boundaries", async (t) => {
       const saved = await db
         .collection("orders")
         .findOne({ _id: data.requestId });
-      assert.equal(saved.razorpayOrderId, orderId);
+      assert.equal(saved.cashfreeOrderId, orderId);
       assert.equal(saved.paidNow, 2500);
       assert.equal(saved.address, data.address);
-      const receipt = await submit(data, orderId, records.get(orderId).id);
-      assert.equal((await receipt.json()).id, saved.id);
+      const receipt = await verify(orderId);
+      assert.equal((await receipt.json()).order.id, saved.id);
       assert.equal(await db.collection("orders").countDocuments(), 2);
     },
   );
@@ -314,40 +389,84 @@ test("payment recovery, admin and response boundaries", async (t) => {
         { orderId } = await create(data);
       const record = records.get(orderId);
       for (const changes of [
-        { amount: 1 },
-        { currency: "USD" },
-        { status: "authorized" },
+        { payment_amount: 1 },
+        { payment_currency: "USD" },
         { order_id: "other" },
       ]) {
-        records.set(orderId, { ...record, ...changes });
-        assert.equal((await submit(data, orderId, record.id)).status, 400);
+        records.set(orderId, {
+          order: record.order,
+          payments: [{ ...record.payments[0], ...changes }],
+        });
+        assert.equal((await verify(orderId)).status, 400);
       }
       assert.equal(
         await db.collection("orders").findOne({ _id: data.requestId }),
         null,
       );
       records.set(orderId, record);
-      assert.equal((await webhook(event(record))).status, 204);
+      assert.equal((await webhook(event(record.payments[0]))).status, 200);
       assert.equal(await db.collection("orders").countDocuments(), 3);
     },
   );
 
-  await t.test("custom admin login limit and window apply to failed attempts", async () => {
-    const config = storeConfig({
-      MONGODB_URI: "mongodb://localhost/fixture",
-      ADMIN_PASSWORD: adminPassword,
-      ADMIN_LOGIN_LIMIT: "2",
-      ADMIN_LOGIN_WINDOW_MINUTES: "3",
-    });
-    const { post } = await start(config, client.db("login_limits"));
-    for (const status of [401, 401, 429]) {
-      const response = await post("admin/login", { password: "invalid" }, {
-        "X-Admin-Request": "1",
+  await t.test(
+    "failed, pending, dropped and expired Cashfree attempts never create orders",
+    async () => {
+      for (const [paymentStatus, orderStatus, expected] of [
+        ["FAILED", "ACTIVE", "FAILED"],
+        ["PENDING", "ACTIVE", "PENDING"],
+        ["USER_DROPPED", "ACTIVE", "CANCELLED"],
+        ["NOT_ATTEMPTED", "EXPIRED", "CANCELLED"],
+      ]) {
+        const data = checkout();
+        const { orderId } = await create(data);
+        const saved = records.get(orderId);
+        records.set(orderId, {
+          order: { ...saved.order, order_status: orderStatus },
+          payments: [{ ...saved.payments[0], payment_status: paymentStatus }],
+        });
+        const result = await verify(orderId);
+        assert.equal(result.status, 200);
+        assert.equal((await result.json()).status, expected);
+        assert.equal(
+          await db.collection("orders").findOne({ _id: data.requestId }),
+          null,
+        );
+        assert.equal(
+          (
+            await db
+              .collection("payment_checkouts")
+              .findOne({ _id: data.requestId })
+          ).paymentStatus,
+          expected,
+        );
+      }
+    },
+  );
+
+  await t.test(
+    "custom admin login limit and window apply to failed attempts",
+    async () => {
+      const config = storeConfig({
+        MONGODB_URI: "mongodb://localhost/fixture",
+        ADMIN_PASSWORD: adminPassword,
+        ADMIN_LOGIN_LIMIT: "2",
+        ADMIN_LOGIN_WINDOW_MINUTES: "3",
       });
-      assert.equal(response.status, status);
-      assert.equal(response.headers.get("ratelimit-policy"), "2;w=180");
-    }
-  });
+      const { post } = await start(config, client.db("login_limits"));
+      for (const status of [401, 401, 429]) {
+        const response = await post(
+          "admin/login",
+          { password: "invalid" },
+          {
+            "X-Admin-Request": "1",
+          },
+        );
+        assert.equal(response.status, status);
+        assert.equal(response.headers.get("ratelimit-policy"), "2;w=180");
+      }
+    },
+  );
 
   await t.test(
     "admin cookies, login throttle and payment limits persist across instances",
@@ -472,27 +591,20 @@ test("payment recovery, admin and response boundaries", async (t) => {
       t.after(() => browser.close());
       const page = await browser.newPage({ reducedMotion: "reduce" });
       page.setDefaultTimeout(7000);
-      let proof;
-      await page.exposeFunction("fixturePayment", async (orderId) => {
+      await page.exposeFunction("fixturePayment", async (paymentSessionId) => {
         const row = await local
           .collection("payment_checkouts")
-          .findOne({ razorpayOrderId: orderId });
+          .findOne({ paymentSessionId });
         assert.equal(row.delivery.address, "Test street");
-        const id = records.get(orderId).id;
-        proof = sign(payment.keySecret, orderId + "|" + id);
-        return { razorpay_payment_id: id, razorpay_signature: proof };
+        assert.equal(row.paymentStatus, "PENDING");
       });
       await page.addInitScript(() => {
-        window.Razorpay = class {
-          constructor(options) {
-            this.options = options;
-          }
-          async open() {
-            this.options.handler(
-              await window.fixturePayment(this.options.order_id),
-            );
-          }
-        };
+        window.Cashfree = () => ({
+          checkout: async ({ paymentSessionId }) => {
+            await window.fixturePayment(paymentSessionId);
+            return { paymentDetails: { paymentMessage: "Success" } };
+          },
+        });
       });
       await page.goto(url);
       await page.locator(".add-to-cart-btn").first().click();
@@ -511,12 +623,7 @@ test("payment recovery, admin and response boundaries", async (t) => {
           sessionStorage,
         ]),
       );
-      for (const value of [
-        adminPassword,
-        payment.keySecret,
-        payment.webhookSecret,
-        proof,
-      ])
+      for (const value of [adminPassword, payment.secretKey])
         assert.ok(!contents.includes(value));
     },
   );

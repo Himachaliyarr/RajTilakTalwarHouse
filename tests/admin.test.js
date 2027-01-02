@@ -1,5 +1,4 @@
 import test from "node:test";
-import { createHmac } from "node:crypto";
 import assert from "node:assert/strict";
 import { MongoMemoryServer } from "mongodb-memory-server-core";
 import { MongoClient } from "mongodb";
@@ -193,11 +192,11 @@ test("admin products, stock, order access and persistence", async (t) => {
     });
     if (!response.ok()) return response;
     const { orderId } = await response.json();
-    return page.request.post(url + "/api/orders", {
-      data: { ...order, ...fixture.proof(orderId) },
+    return page.request.post(url + "/api/payments/verify", {
+      data: { orderId },
     });
   };
-  assert.equal((await post()).status(), 201);
+  assert.equal((await post()).status(), 200);
   order.requestId = crypto.randomUUID();
   const sw = page.getByRole("switch", {
     name: "Availability for Admin sample",
@@ -300,27 +299,35 @@ test("admin products, stock, order access and persistence", async (t) => {
   await t.test(
     "a captured checkout keeps its price and items across an admin change",
     async () => {
-      const keySecret = crypto.randomUUID();
       const provider = {
         orders: {
-          create: async ({ amount, currency }) => ({
-            id: "order_fixture",
-            amount,
-            currency,
+          create: async ({ order_id, order_amount, order_currency }) => ({
+            order_id,
+            cf_order_id: "cf_fixture",
+            order_amount,
+            order_currency,
+            order_status: "ACTIVE",
+            payment_session_id: "session_fixture",
           }),
-        },
-        payments: {
-          fetch: async () => ({
-            id: "pay_fixture",
-            currency: "INR",
-            order_id: "order_fixture",
-            method: "card",
-            amount: 18000,
-            status: "captured",
+          fetch: async (orderId) => ({
+            order_id: orderId,
+            order_amount: 180,
+            order_currency: "INR",
+            order_status: "PAID",
           }),
+          fetchPayments: async (orderId) => [
+            {
+              cf_payment_id: "payment_fixture",
+              order_id: orderId,
+              payment_amount: 180,
+              payment_currency: "INR",
+              payment_group: "credit_card",
+              payment_status: "SUCCESS",
+            },
+          ],
         },
       };
-      const live = await createApp(db, { payment: { keySecret, provider } });
+      const live = await createApp(db, { payment: { provider } });
       const other = live.listen(0, "127.0.0.1");
       await new Promise((resolve) => other.once("listening", resolve));
       const api = "http://127.0.0.1:" + other.address().port + "/api/";
@@ -332,7 +339,9 @@ test("admin products, stock, order access and persistence", async (t) => {
           total: product.price,
         };
         const start = () => page.request.post(api + "payments/order", { data });
-        assert.equal((await start()).status(), 200);
+        const opened = await start();
+        assert.equal(opened.status(), 200);
+        const { orderId } = await opened.json();
         await db
           .collection("products")
           .updateOne(
@@ -340,25 +349,11 @@ test("admin products, stock, order access and persistence", async (t) => {
             { $set: { available: false, price: 123 } },
           );
         assert.equal((await start()).status(), 409);
-        const paid = {
-          ...data,
-          razorpayOrderId: "order_fixture",
-          razorpayPaymentId: "pay_fixture",
-          razorpaySignature: createHmac("sha256", keySecret)
-            .update("order_fixture|pay_fixture")
-            .digest("hex"),
-        };
-        const create = (body) =>
-          page.request.post(api + "orders", { data: body });
-        assert.equal(
-          (
-            await create({ ...paid, items: [{ id: product.id, qty: 2 }] })
-          ).status(),
-          400,
-        );
-        const result = await create(paid);
-        assert.equal(result.status(), 201);
-        assert.equal((await result.json()).items[0].price, product.price);
+        const result = await page.request.post(api + "payments/verify", {
+          data: { orderId },
+        });
+        assert.equal(result.status(), 200);
+        assert.equal((await result.json()).order.items[0].price, product.price);
       } finally {
         other.close();
       }

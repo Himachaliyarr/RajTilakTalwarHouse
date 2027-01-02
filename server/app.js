@@ -77,19 +77,30 @@ export async function createApp(
       crossOriginResourcePolicy: { policy: "cross-origin" },
       contentSecurityPolicy: {
         directives: {
-          "script-src": ["'self'", "https://checkout.razorpay.com"],
-          "frame-src": ["'self'", "https://*.razorpay.com"],
-          "connect-src": ["'self'", "https://*.razorpay.com"],
-          "img-src": ["'self'", "data:", "https://*.razorpay.com"],
+          "script-src": [
+            "'self'",
+            "https://sdk.cashfree.com",
+            "https://*.cashfree.com",
+          ],
+          "frame-src": ["'self'", "https://*.cashfree.com"],
+          "connect-src": ["'self'", "https://*.cashfree.com"],
+          "img-src": ["'self'", "data:", "https://*.cashfree.com"],
         },
       },
     }),
   );
   app.set("trust proxy", trustProxy);
   app.get(/^\/admin$/, (req, res) => res.redirect("/admin/"));
-  const checkout = payment.provider || payment.keyId ? "live" : "unavailable";
+  const checkoutAvailable = payment.provider || payment.appId;
+  const checkout = checkoutAvailable ? "live" : "unavailable";
   app.get("/api/health", (req, res) =>
-    res.set("Cache-Control", "no-store").json({ status: "ok", checkout }),
+    res.set("Cache-Control", "no-store").json({
+      status: "ok",
+      checkout,
+      ...(checkoutAvailable
+        ? { paymentMode: payment.environment ?? "sandbox" }
+        : {}),
+    }),
   );
   const api = express.Router();
   app.use("/api", api);
@@ -120,7 +131,9 @@ export async function createApp(
           .toArray(),
       ),
   );
-  api.use(await checkoutRouter({ db, payment, limitRequests, app }));
+  api.use(
+    await checkoutRouter({ db, payment, limitRequests, app, clientOrigin }),
+  );
   api.use((req, res) => res.sendStatus(404));
   api.use((err, req, res, next) => {
     res

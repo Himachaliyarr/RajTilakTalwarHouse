@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import { useState } from "react";
 import { api, el, set, click, open, close, money, toast } from "./ui";
 import { image } from "./product-image";
-import { checkout } from "./checkout";
+import { checkout, resumeCheckout } from "./checkout";
 
 const catalog = createRoot(el("catalog")),
   bag = createRoot(el("cart-items-list"));
@@ -106,7 +106,9 @@ function dimensions(p) {
   return [
     p.lengthInches && "Length " + p.lengthInches + " inch",
     p.bladeThicknessMm && "Blade thickness " + p.bladeThicknessMm + " mm",
-  ].filter(Boolean).join(" · ");
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 function view(p) {
   preview = p;
@@ -336,8 +338,7 @@ for (const id of [
   "orders-close",
 ])
   click(id, close);
-for (const id of ["header-cart-btn"])
-  click(id, () => open("cart-drawer"));
+for (const id of ["header-cart-btn"]) click(id, () => open("cart-drawer"));
 click("view-bag", () => {
   close();
   checkout(cart, () => el("cart-clear-btn").click());
@@ -455,7 +456,9 @@ async function load(background = false) {
     el("catalog").setAttribute("aria-busy", "false");
   }
 }
-load();
+void load().then(() =>
+  resumeCheckout(cart, () => el("cart-clear-btn").click()),
+);
 if ("BroadcastChannel" in window) {
   const channel = new BroadcastChannel("rtth-catalog");
   channel.onmessage = () => {
@@ -472,7 +475,8 @@ for (const [i, key] of ["phone", "email", "address"].entries()) {
   const contact = document.querySelector(`[data-contact="${key}"]`);
   const node = document.createElement(i === 2 ? "span" : "a");
   node.textContent = value;
-  if (i < 2) node.href = (i === 0 ? "tel:" + value.replace(/\s/g, "") : "mailto:" + value);
+  if (i < 2)
+    node.href = i === 0 ? "tel:" + value.replace(/\s/g, "") : "mailto:" + value;
   if (i < 2) node.className = "hover:text-royal-saffron transition-colors";
   contact.replaceChildren(key[0].toUpperCase() + key.slice(1) + ": ", node);
   contact.hidden = false;

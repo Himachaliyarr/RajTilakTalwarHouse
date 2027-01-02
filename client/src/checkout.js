@@ -1,33 +1,40 @@
 import { api, el, set, open, money } from "./ui";
+import { load } from "@cashfreepayments/cashfree-js";
 
-async function pay(data) {
-  if (!window.Razorpay)
-    await new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = "https://checkout.razorpay.com/v1/checkout.js";
-      script.onload = resolve;
-      script.onerror = () =>
-        reject(Error("Unable to load Razorpay. Please retry."));
-      document.head.append(script);
-    });
-  const order = await api("payments/order", data);
-  return new Promise((resolve, reject) => {
-    new window.Razorpay({
-      key: order.keyId,
-      amount: order.amount,
-      currency: "INR",
-      order_id: order.orderId,
-      name: "Raj Tilak Talwar House",
-      prefill: { name: data.name, contact: data.phone },
-      modal: { ondismiss: () => reject(Error("Payment cancelled.")) },
-      handler: (r) =>
-        resolve({
-          razorpayOrderId: order.orderId,
-          razorpayPaymentId: r.razorpay_payment_id,
-          razorpaySignature: r.razorpay_signature,
-        }),
-    }).open();
+let sdk;
+let pending;
+const pendingKey = "rtth-cashfree-checkout";
+
+async function openPayment(order, mode) {
+  sdk ??= load({ mode });
+  const cashfree = await sdk;
+  if (!cashfree) throw Error("Unable to load Cashfree Checkout. Please retry.");
+  return cashfree.checkout({
+    paymentSessionId: order.paymentSessionId,
+    redirectTarget: "_modal",
   });
+}
+
+async function pay(data, mode, existing) {
+  const order = existing ?? (await api("payments/order", data));
+  pending = { data, ...order, mode, status: "PENDING" };
+  try {
+    sessionStorage.setItem(pendingKey, JSON.stringify(pending));
+  } catch {}
+  let result;
+  try {
+    result = await openPayment(order, mode);
+  } catch (error) {
+    pending.status = "RETRY";
+    try {
+      sessionStorage.setItem(pendingKey, JSON.stringify(pending));
+    } catch {}
+    throw error;
+  }
+  const verified = await api("payments/verify", { orderId: order.orderId });
+  if (verified.status === "PENDING" && (result?.error || result?.redirect))
+    return { ...verified, status: "RETRY" };
+  return verified;
 }
 const modal = el("checkout-modal");
 function step(name) {
@@ -41,7 +48,6 @@ function fail(message) {
   error.textContent = message;
   modal.scrollTop = 0;
 }
-let pending;
 function offerReceipt(order, delivery) {
   const button = el("success-download");
   const status = el("success-download-status");
@@ -62,9 +68,11 @@ function offerReceipt(order, delivery) {
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      status.textContent = "If the download didn’t start, use the button above.";
+      status.textContent =
+        "If the download didn’t start, use the button above.";
     } catch {
-      status.textContent = "Your order is confirmed. Please retry the PDF download.";
+      status.textContent =
+        "Your order is confirmed. Please retry the PDF download.";
     } finally {
       button.disabled = false;
     }
@@ -73,14 +81,47 @@ function offerReceipt(order, delivery) {
   void download();
 }
 
-export async function checkout(cart, clear) {
+function showOrder(order, delivery, clear) {
+  pending = null;
+  try {
+    sessionStorage.removeItem(pendingKey);
+  } catch {}
+  clear();
+  set("success-order-id", order.id);
+  set("success-payment-id", order.paymentId);
+  set(
+    "success-mode",
+    order.paymentMode === "full" ? "Complete Online" : "Advance + COD",
+  );
+  set("success-paid-now", money(order.paidNow));
+  set("success-cod-due", money(order.codDue));
+  modal
+    .querySelectorAll("input:not([type=radio])")
+    .forEach((node) => (node.value = ""));
+  step("success");
+  offerReceipt(order, delivery);
+}
+
+function paymentMessage(status) {
+  if (status === "RETRY")
+    return "Checkout closed before payment was confirmed. You can retry without creating another order.";
+  if (status === "FAILED")
+    return "Payment failed. You can retry with another payment method.";
+  if (status === "CANCELLED")
+    return "Payment was cancelled. You can try again when you’re ready.";
+  return "Payment is still pending. Check again shortly; do not pay again while it is processing.";
+}
+
+export async function checkout(cart, clear, resume) {
   if (!cart.length) return;
   const advanceAmount = 180;
   const total = cart.reduce((sum, p) => sum + p.qty * p.price, 0);
   const items = cart.map(({ id, qty }) => ({ id, qty }));
   const submit = el("checkout-pay-btn");
-  let mode = "full",
-    data;
+  let mode = resume?.data.mode ?? "full",
+    data = resume?.data;
+  let paymentMode = "sandbox";
+  if (resume) pending = resume;
   step("details");
   error.hidden = el("checkout-form-error").hidden = true;
   set(
@@ -102,19 +143,19 @@ export async function checkout(cart, clear) {
     "checkout-advance-description",
     fullAdvanceOnly
       ? "Order total is at or below ₹180, so pay the actual total online."
-      : "Pay ₹180 advance online via Razorpay to confirm your order. Pay remaining ",
+      : "Pay ₹180 advance online via Cashfree to confirm your order. Pay remaining ",
   );
   el("checkout-cod-balance").hidden = fullAdvanceOnly;
   el("checkout-advance-suffix").hidden = fullAdvanceOnly;
   set("checkout-cod-balance", money(total - advancePaid));
   function update() {
     if (submit.disabled) return;
-    const amount = money(
-      mode === "full" ? total : advancePaid,
-    );
+    const amount = money(mode === "full" ? total : advancePaid);
     submit.textContent = pending
-      ? "Retry order confirmation"
-      : "Pay " + amount + " via Razorpay";
+      ? pending.status === "PENDING"
+        ? "Check payment status"
+        : "Retry payment"
+      : "Pay " + amount + " via Cashfree";
   }
   for (const input of modal.querySelectorAll("input[type=radio]")) {
     input.checked = input.value === mode;
@@ -134,6 +175,7 @@ export async function checkout(cart, clear) {
         "Online checkout is temporarily unavailable. Please try again later.",
       );
     }
+    paymentMode = health.paymentMode ?? "sandbox";
   } catch {
     submit.textContent = "Payment unavailable";
     return fail("Checkout unavailable. Reopen checkout to retry.");
@@ -145,39 +187,30 @@ export async function checkout(cart, clear) {
     modal.dataset.busy = "true";
     error.hidden = true;
     try {
-      if (!pending) pending = { ...data, ...(await pay(data)) };
-      const order = await api("orders", pending);
-      const { name, phone, address, pincode } = pending;
-      pending = null;
-      clear();
-      set("success-order-id", order.id);
-      set("success-payment-id", order.paymentId);
-      set(
-        "success-mode",
-        order.paymentMode === "full" ? "Complete Online" : "Advance + COD",
-      );
-      set("success-paid-now", money(order.paidNow));
-      set("success-cod-due", money(order.codDue));
-      modal
-        .querySelectorAll("input:not([type=radio])")
-        .forEach((n) => (n.value = ""));
-      step("success");
-      offerReceipt(order, { name, phone, address, pincode });
+      const result = pending
+        ? pending.status === "PENDING"
+          ? await api("payments/verify", { orderId: pending.orderId })
+          : await pay(pending.data, paymentMode, pending)
+        : await pay(data, paymentMode);
+      if (result.status !== "SUCCESS") {
+        pending.status = result.status;
+        try {
+          sessionStorage.setItem(pendingKey, JSON.stringify(pending));
+        } catch {}
+        update();
+        return fail(paymentMessage(result.status));
+      }
+      const delivery = pending?.data ?? data;
+      showOrder(result.order, delivery, clear);
     } catch (e) {
-      fail(
-        pending?.razorpayPaymentId
-          ? "Payment reference " +
-              pending.razorpayPaymentId +
-              ". Retry confirmation without paying again. " +
-              e.message
-          : e.message,
-      );
+      fail(e.message);
       update();
     } finally {
       delete modal.dataset.busy;
     }
   }
   submit.onclick = () => {
+    if (pending?.status === "PENDING") return confirm();
     if (pending) return confirm();
     const fields = Object.fromEntries(
       ["name", "phone", "address", "pincode"].map((k) => [
@@ -205,4 +238,40 @@ export async function checkout(cart, clear) {
       data = { ...fields, mode, items, total, requestId: crypto.randomUUID() };
     confirm();
   };
+}
+
+export async function resumeCheckout(cart, clear) {
+  const url = new URL(window.location.href);
+  const orderId = url.searchParams.get("cashfree_order_id");
+  if (!orderId) return;
+  url.searchParams.delete("cashfree_order_id");
+  history.replaceState(history.state, "", url);
+  let saved;
+  try {
+    saved = JSON.parse(sessionStorage.getItem(pendingKey));
+  } catch {}
+  if (!saved || saved.orderId !== orderId || !cart.length) {
+    open("checkout-modal");
+    step("details");
+    return fail(
+      "We couldn’t restore this payment attempt. Check your order status before trying again.",
+    );
+  }
+  await checkout(cart, clear, saved);
+  try {
+    const result = await api("payments/verify", { orderId });
+    if (result.status === "SUCCESS") {
+      showOrder(result.order, saved.data, clear);
+      return;
+    }
+    pending.status = result.status;
+    try {
+      sessionStorage.setItem(pendingKey, JSON.stringify(pending));
+    } catch {}
+    el("checkout-pay-btn").textContent =
+      result.status === "PENDING" ? "Check payment status" : "Retry payment";
+    fail(paymentMessage(result.status));
+  } catch (error) {
+    fail(error.message);
+  }
 }
